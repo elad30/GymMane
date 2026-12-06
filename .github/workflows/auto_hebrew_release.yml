@@ -2,8 +2,8 @@ name: Auto Hebrew Sync & Build APK
 
 on:
   schedule:
-    - cron: '0 6 * * *' # בודק כל בוקר ב-09:00 שעון ישראל
-  workflow_dispatch: # מאפשר הפעלה ידנית בלחיצת כפתור
+    - cron: '0 6 * * *'
+  workflow_dispatch:
 
 permissions:
   contents: write
@@ -21,7 +21,7 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@https://github.com"
-          git remote add upstream https://github.com/InlitX/GymMane.git
+          git remote add upstream https://github.com
           git fetch upstream --tags
           git merge upstream/main --no-edit -X theirs || true
 
@@ -40,7 +40,6 @@ jobs:
             echo "needs_build=false" >> $GITHUB_OUTPUT
           fi
 
-
       - name: Keep-Alive (Prevent 60-day inactivity disable)
         if: steps.check.outputs.needs_build == 'false'
         run: |
@@ -53,6 +52,7 @@ jobs:
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
         run: |
+          echo -e "nameserver 8.8.8.8\nnameserver 1.1.1.1" | sudo tee /etc/resolv.conf > /dev/null
           python3 scripts/translate_he.py
           git add lib/l10n/app_he.arb
           git diff --staged --quiet || (git commit -m "chore: update Hebrew translation for ${{ steps.check.outputs.upstream_tag }}" && git push)
