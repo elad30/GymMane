@@ -83,10 +83,10 @@ jobs:
                       he[k] = v
           with open("lib/l10n/app_he.arb", "w", encoding="utf-8") as f:
               json.dump(he, f, ensure_ascii=False, indent=2)
-          with open("android/build.gradle.kts") as f: g = f.read()
-          g = "\n".join(line for line in g.splitlines() if "getDefaultConfig" not in line)
-          with open("android/build.gradle.kts", "w") as f: f.write(g)
           '
+          echo "" >> android/gradle.properties
+          echo "android.newDsl=false" >> android/gradle.properties
+          echo "android.builtInKotlin=false" >> android/gradle.properties
           flutter pub get
           flutter gen-l10n || true
           flutter build apk --release --split-per-abi --android-skip-build-dependency-validation
