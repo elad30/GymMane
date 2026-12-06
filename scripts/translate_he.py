@@ -3,12 +3,14 @@ import json
 import time
 import urllib.request
 
-API_KEY = os.environ.get("GEMINI_API_KEY")
+API_KEY = os.environ.get("GEMINI_API_KEY", "").strip()
 EN_FILE = "lib/l10n/app_en.arb"
 HE_FILE = "lib/l10n/app_he.arb"
+HOST = "https://googleapis.com"
+PATH = "/v1beta/models/gemini-2.5-flash:generateContent"
 
 def translate_batch(batch_dict):
-    url = f"https://googleapis.com{API_KEY}"
+    url = f"https://{HOST}{PATH}?key={API_KEY}"
     prompt = (
         "Translate the values of this JSON object from English to natural Hebrew suited for a fitness and workout app. "
         "CRITICAL RULES:\n"
@@ -24,7 +26,7 @@ def translate_batch(batch_dict):
         data=json.dumps(payload).encode("utf-8"),
         headers={"Content-Type": "application/json"},
     )
-    with urllib.request.urlopen(req, timeout=60) as resp:
+    with urllib.request.urlopen(req, timeout=90) as resp:
         res = json.loads(resp.read().decode("utf-8"))
         text = res["candidates"][0]["content"]["parts"][0]["text"].strip()
         if text.startswith("```"):
@@ -62,12 +64,13 @@ def main():
     for i in range(0, len(keys), batch_size):
         batch_keys = keys[i : i + batch_size]
         batch = {k: to_translate[k] for k in batch_keys}
+        print(f"Batch {i // batch_size + 1} / {(len(keys) + batch_size - 1) // batch_size}...")
         translated = translate_batch(batch)
         he_data.update(translated)
-        time.sleep(2)
+        with open(HE_FILE, "w", encoding="utf-8") as f:
+            json.dump(he_data, f, ensure_ascii=False, indent=2)
+        time.sleep(4)
 
-    with open(HE_FILE, "w", encoding="utf-8") as f:
-        json.dump(he_data, f, ensure_ascii=False, indent=2)
     print("Saved updated app_he.arb successfully.")
 
 if __name__ == "__main__":
