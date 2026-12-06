@@ -6,34 +6,44 @@ import urllib.request
 API_KEY = os.environ.get("GEMINI_API_KEY", "").strip()
 EN_FILE = "lib/l10n/app_en.arb"
 HE_FILE = "lib/l10n/app_he.arb"
-HOST = "https://googleapis.com"
-PATH = "/v1beta/models/gemini-2.5-flash:generateContent"
+URL = f"https://googleapis.com{API_KEY}"
 
 def translate_batch(batch_dict):
-    url = f"https://{HOST}{PATH}?key={API_KEY}"
     prompt = (
-        "Translate the values of this JSON object from English to natural Hebrew suited for a fitness and workout app. "
+        "Translate the values of this JSON object from English to natural, idiomatic Hebrew tailored for a modern gym and fitness tracking app used in Israel. "
         "CRITICAL RULES:\n"
-        "1. Keep ALL JSON keys exactly as they are.\n"
-        "2. Do NOT translate or alter placeholders inside curly braces like {count}, {weight}, {date}, etc.\n"
-        "3. Preserve ICU plural/select syntax (e.g., {count, plural, =1{...} other{...}}).\n"
-        "4. Return ONLY valid raw JSON without markdown formatting.\n\n"
+        "1. Translate by full meaning and UI context, NEVER word-for-word.\n"
+        "2. Use standard Israeli gym terminology (e.g., 'Sets' -> 'סטים', 'Reps' -> 'חזרות', 'PR' -> 'שיא אישי', 'Superset' -> 'סופר-סט', 'Deload' -> 'דילואד', keep 'RPE' and 'RIR' as is).\n"
+        "3. For UI buttons and actions, use natural, concise Hebrew (e.g., 'שמירה', 'ביטול', 'התחלת אימון', 'הוספת תרגיל').\n"
+        "4. Keep ALL JSON keys exactly as they are.\n"
+        "5. Do NOT translate or alter placeholders inside curly braces like {count}, {weight}, {date}, etc.\n"
+        "6. Preserve ICU plural/select syntax (e.g., {count, plural, =1{...} other{...}}).\n"
+        "7. Return ONLY valid raw JSON without markdown formatting.\n\n"
         + json.dumps(batch_dict, ensure_ascii=False)
     )
     payload = {"contents": [{"parts": [{"text": prompt}]}]}
-    req = urllib.request.Request(
-        url,
-        data=json.dumps(payload).encode("utf-8"),
-        headers={"Content-Type": "application/json"},
-    )
-    with urllib.request.urlopen(req, timeout=90) as resp:
-        res = json.loads(resp.read().decode("utf-8"))
-        text = res["candidates"][0]["content"]["parts"][0]["text"].strip()
-        if text.startswith("```"):
-            text = text.split("\n", 1)[1]
-            if text.endswith("```"):
-                text = text[:-3].strip()
-        return json.loads(text)
+    data = json.dumps(payload).encode("utf-8")
+
+    for attempt in range(5):
+        try:
+            req = urllib.request.Request(
+                URL,
+                data=data,
+                headers={"Content-Type": "application/json"},
+            )
+            with urllib.request.urlopen(req, timeout=90) as resp:
+                res = json.loads(resp.read().decode("utf-8"))
+                text = res["candidates"][0]["content"]["parts"][0]["text"].strip()
+                if text.startswith("```"):
+                    text = text.split("\n", 1)
+                    if text.endswith("```"):
+                        text = text[:-3].strip()
+                return json.loads(text)
+        except Exception as e:
+            print(f"Attempt {attempt + 1} failed: {e}. Retrying in 10s...")
+            time.sleep(10)
+
+    raise RuntimeError("Failed to translate batch after 5 attempts.")
 
 def main():
     with open(EN_FILE, "r", encoding="utf-8") as f:
@@ -59,7 +69,7 @@ def main():
 
     print(f"Translating {len(to_translate)} strings to Hebrew...")
     keys = list(to_translate.keys())
-    batch_size = 40
+    batch_size = 45
 
     for i in range(0, len(keys), batch_size):
         batch_keys = keys[i : i + batch_size]
@@ -69,7 +79,7 @@ def main():
         he_data.update(translated)
         with open(HE_FILE, "w", encoding="utf-8") as f:
             json.dump(he_data, f, ensure_ascii=False, indent=2)
-        time.sleep(4)
+        time.sleep(5)
 
     print("Saved updated app_he.arb successfully.")
 
