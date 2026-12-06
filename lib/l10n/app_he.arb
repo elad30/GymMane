@@ -2734,5 +2734,6 @@
   "progLevelReadyTitle": "מוכנים ל-{nextLevel}",
   "progLevelReadyBody": "הגעתם ליעדים ב-{currentLevel}. נסו לעלות שלב באימון הבא.",
   "progLevelMasteredTitle": "{level} הושלם",
-  "progLevelMasteredBody": "הגעתם ליעדי הרמה הגבוהה ביותר. המשיכו לבצע חזרות נקיות או הוסיפו התנגדות."
+  "progLevelMasteredBody": "הגעתם ליעדי הרמה הגבוהה ביותר. המשיכו לבצע חזרות נקיות או הוסיפו התנגדות.",
+  "editLibraryHint": "נשמר כמנה שלך, עם אותה התמונה"
 }
