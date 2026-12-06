@@ -57,6 +57,13 @@ jobs:
           git add lib/l10n/app_he.arb
           git diff --staged --quiet || (git commit -m "chore: update Hebrew translation for ${{ steps.check.outputs.upstream_tag }}" && git push)
 
+      - name: Setup Java 17
+        if: steps.check.outputs.needs_build == 'true'
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+          
       - name: Setup Flutter
         if: steps.check.outputs.needs_build == 'true'
         uses: subosito/flutter-action@v2
