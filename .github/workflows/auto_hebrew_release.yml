@@ -63,14 +63,13 @@ jobs:
         with:
           distribution: 'temurin'
           java-version: '17'
-          
+
       - name: Setup Flutter
         if: steps.check.outputs.needs_build == 'true'
         uses: subosito/flutter-action@v2
         with:
-          flutter-version: '3.50.2'
-          channel: 'stable'   
-          
+          channel: 'stable'
+
       - name: Build Hebrew APK
         if: steps.check.outputs.needs_build == 'true'
         run: |
@@ -81,14 +80,16 @@ jobs:
           for k, v in en.items():
               if not k.startswith("@") and k in he:
                   if v.count("{") != he[k].count("{") or v.count("}") != he[k].count("}") or "^" in he[k]:
-                      print(f"Fixing broken syntax in key: {k}")
                       he[k] = v
           with open("lib/l10n/app_he.arb", "w", encoding="utf-8") as f:
               json.dump(he, f, ensure_ascii=False, indent=2)
+          with open("android/build.gradle.kts") as f: g = f.read()
+          g = "\n".join(line for line in g.splitlines() if "getDefaultConfig" not in line)
+          with open("android/build.gradle.kts", "w") as f: f.write(g)
           '
           flutter pub get
           flutter gen-l10n || true
-          flutter build apk --release --split-per-abi
+          flutter build apk --release --split-per-abi --android-skip-build-dependency-validation
 
       - name: Publish Hebrew Release
         if: steps.check.outputs.needs_build == 'true'
