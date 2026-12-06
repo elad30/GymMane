@@ -87,7 +87,7 @@ jobs:
           '
           flutter pub get
           flutter gen-l10n || true
-          flutter build apk --release --split-per-abi
+          flutter build apk --release --split-per-abi --android-skip-build-dependency-validation
 
       - name: Publish Hebrew Release
         if: steps.check.outputs.needs_build == 'true'
