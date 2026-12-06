@@ -1,166 +1,103 @@
-name: Build & Release
+name: Auto Hebrew Sync & Build APK
 
 on:
-  pull_request:
-    branches: [main]
+  schedule:
+    - cron: '0 6 * * *'
   workflow_dispatch:
-    inputs:
-      tag:
-        description: 'Release tag / version, e.g. v1.0.0'
-        required: true
-        type: string
 
 permissions:
   contents: write
 
-# Pinned Flutter version. F-Droid extracts this exact value from the recipe so
-# its build matches upstream. Defined once here and reused by both jobs.
-env:
-  FLUTTER_VERSION: '3.41.9'
-
 jobs:
-  build:
-    name: Build split APKs
+  sync-translate-build:
     runs-on: ubuntu-latest
-
     steps:
-      - name: Checkout
+      - name: Checkout Fork
         uses: actions/checkout@v4
-
-      - name: Set up Java
-        uses: actions/setup-java@v4
         with:
-          distribution: temurin
-          java-version: '17'
+          fetch-depth: 0
 
-      - name: Set up Flutter
-        uses: subosito/flutter-action@v2
-        with:
-          channel: stable
-          flutter-version: ${{ env.FLUTTER_VERSION }}
-          cache: true
-
-      - name: Show versions
-        run: flutter --version
-
-      - name: Install dependencies
-        run: flutter pub get
-
-      - name: Analyze
-        run: flutter analyze --no-fatal-infos
-
-      - name: Test
-        run: flutter test
-
-      # ABI splits keep each APK small instead of one fat APK.
-      - name: Build split APKs
-        run: flutter build apk --release --split-per-abi
-
-      - name: Rename APKs
-        run: |
-          cd build/app/outputs/flutter-apk
-          mv app-arm64-v8a-release.apk     GymMane-arm64-v8a.apk
-          mv app-armeabi-v7a-release.apk   GymMane-armeabi-v7a.apk
-          mv app-x86_64-release.apk        GymMane-x86_64.apk
-
-      - name: Upload APK artifacts
-        uses: actions/upload-artifact@v4
-        with:
-          name: gymmane-apks
-          path: build/app/outputs/flutter-apk/GymMane-*.apk
-          if-no-files-found: error
-
-  release:
-    name: Publish release
-    needs: build
-    runs-on: ubuntu-latest
-    # Only when manually dispatched with a tag. The release body is left empty
-    # on purpose so it can be filled in by hand after publishing.
-    if: github.event_name == 'workflow_dispatch'
-
-    # Reproducible build: keep the pub cache at a fixed path inside the workspace
-    # (/home/runner/work/GymMane/GymMane/.pub-cache). F-Droid relocates its build
-    # to this exact same path and uses the same PUB_CACHE, so the embedded paths
-    # match.
-    env:
-      PUB_CACHE: ${{ github.workspace }}/.pub-cache
-
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
-      - name: Set up Java
-        uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: '17'
-
-      - name: Set up Flutter
-        uses: subosito/flutter-action@v2
-        with:
-          channel: stable
-          flutter-version: ${{ env.FLUTTER_VERSION }}
-          cache: true
-
-      - name: Install dependencies
-        run: flutter pub get --enforce-lockfile
-
-      # Reproducibility: the jni package bakes a unique build-id into libdartjni.so.
-      # Force --build-id=none so the native lib is deterministic. F-Droid applies
-      # this exact same patch in its recipe.
-      - name: Patch jni build-id
-        run: sed -i -e 's/-Wl,/-Wl,--build-id=none,/' "$PUB_CACHE"/hosted/pub.dev/jni-*/src/CMakeLists.txt
-
-      # Sign the release APKs with the release keystore (kept in GitHub Secrets)
-      # so the published binaries match F-Droid's reproducible build.
-      - name: Set up signing
+      - name: Sync with Upstream InlitX/GymMane
         env:
-          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
-          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
-          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
-          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          GH_TOKEN: ${{ github.token }}
         run: |
-          echo "$KEYSTORE_BASE64" | base64 -d > android/app/gymmane-release.jks
-          cat > android/key.properties <<EOF
-          storePassword=$KEYSTORE_PASSWORD
-          keyPassword=$KEY_PASSWORD
-          keyAlias=$KEY_ALIAS
-          storeFile=gymmane-release.jks
-          EOF
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@https://github.com"
+          gh repo sync elad30/GymMane --source InlitX/GymMane --force || true
+          git pull origin main || true
 
-      # Reproducible build: version name AND code come entirely from pubspec.yaml
-      # (1.0.0+1), exactly like F-Droid builds it. Do NOT pass --build-name or
-      # --build-number here, or the APK won't match F-Droid's.
-      # --split-debug-info moves the path-laden debug symbols out of libapp.so so
-      # it builds deterministically. F-Droid uses the same flag.
-      - name: Build split APKs
-        run: flutter build apk --release --split-per-abi --split-debug-info=build/symbols
-
-      - name: Rename APKs
+      - name: Check Upstream Release & Extract Exact Flutter Version
+        id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          cd build/app/outputs/flutter-apk
-          mv app-arm64-v8a-release.apk     GymMane-arm64-v8a.apk
-          mv app-armeabi-v7a-release.apk   GymMane-armeabi-v7a.apk
-          mv app-x86_64-release.apk        GymMane-x86_64.apk
+          UPSTREAM_TAG=$(gh release list --repo InlitX/GymMane --limit 1 --json tagName -q '.[0].tagName')
+          OUR_TAG=$(gh release list --limit 1 --json tagName -q '.[0].tagName' || echo "none")
+          FLUTTER_VER=$(grep "FLUTTER_VERSION:" .github/workflows/build-apk.yml | sed "s/.*'\(.*\)'.*/\1/")
+          echo "upstream_tag=$UPSTREAM_TAG" >> $GITHUB_OUTPUT
+          echo "our_tag=$OUR_TAG" >> $GITHUB_OUTPUT
+          echo "flutter_ver=${FLUTTER_VER:-3.41.9}" >> $GITHUB_OUTPUT
+          if [ "$UPSTREAM_TAG" != "$OUR_TAG" ] && [ -n "$UPSTREAM_TAG" ] || [ "${{ github.event_name }}" == "workflow_dispatch" ]; then
+            echo "needs_build=true" >> $GITHUB_OUTPUT
+          else
+            echo "needs_build=false" >> $GITHUB_OUTPUT
+          fi
 
-      # Wear OS runs the same app. One APK with both ARM ABIs installs on any
-      # watch, 32 or 64 bit, so nobody has to guess which split to sideload.
-      # Built after the split APKs so it doesn't touch the reproducible ones.
-      # Its version code ends in 9 (split ones end in 1-3) so it always
-      # updates over any GymMane already on the watch.
-      - name: Build Wear OS APK
+      - name: Keep-Alive (Prevent 60-day inactivity disable)
+        if: steps.check.outputs.needs_build == 'false'
         run: |
-          BUILD=$(grep '^version:' pubspec.yaml | sed 's/.*+//')
-          flutter build apk --release --target-platform android-arm,android-arm64 --build-number=$((BUILD * 10 + 9)) --split-debug-info=build/symbols-wear
-          cp build/app/outputs/flutter-apk/app-release.apk build/app/outputs/flutter-apk/GymMane-WearOS.apk
+          date -u +"%Y-%m-%dT%H:%M:%SZ" > .last_checked
+          git add .last_checked
+          git diff --staged --quiet || (git commit -m "chore: keep-alive check" && git push)
 
-      - name: Publish GitHub Release
-        uses: softprops/action-gh-release@v2
+      - name: Translate New Strings to Hebrew
+        if: steps.check.outputs.needs_build == 'true'
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: |
+          python3 scripts/translate_he.py
+          git add lib/l10n/app_he.arb
+          git diff --staged --quiet || (git commit -m "chore: update Hebrew translation for ${{ steps.check.outputs.upstream_tag }}" && git push)
+
+      - name: Setup Java 17
+        if: steps.check.outputs.needs_build == 'true'
+        uses: actions/setup-java@v4
         with:
-          tag_name: ${{ inputs.tag }}
-          name: GymMane ${{ inputs.tag }}
-          files: |
-            build/app/outputs/flutter-apk/GymMane-arm64-v8a.apk
-            build/app/outputs/flutter-apk/GymMane-armeabi-v7a.apk
-            build/app/outputs/flutter-apk/GymMane-x86_64.apk
-            build/app/outputs/flutter-apk/GymMane-WearOS.apk
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Setup Flutter
+        if: steps.check.outputs.needs_build == 'true'
+        uses: subosito/flutter-action@v2
+        with:
+          channel: 'stable'
+          flutter-version: ${{ steps.check.outputs.flutter_ver }}
+          cache: true
+
+      - name: Build Hebrew APK
+        if: steps.check.outputs.needs_build == 'true'
+        run: |
+          python3 -c '
+          import json
+          with open("lib/l10n/app_en.arb") as f: en = json.load(f)
+          with open("lib/l10n/app_he.arb") as f: he = json.load(f)
+          for k, v in en.items():
+              if not k.startswith("@") and k in he:
+                  if v.count("{") != he[k].count("{") or v.count("}") != he[k].count("}") or "^" in he[k]:
+                      he[k] = v
+          with open("lib/l10n/app_he.arb", "w", encoding="utf-8") as f:
+              json.dump(he, f, ensure_ascii=False, indent=2)
+          '
+          flutter pub get
+          flutter build apk --release --split-per-abi
+
+      - name: Publish Hebrew Release
+        if: steps.check.outputs.needs_build == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          APK_PATH=$(find build/app/outputs/flutter-apk/ -name "*arm64-v8a-release.apk" | head -n 1)
+          gh release delete "${{ steps.check.outputs.upstream_tag }}" --yes || true
+          gh release create "${{ steps.check.outputs.upstream_tag }}" "$APK_PATH" \
+            --title "GymMane ${{ steps.check.outputs.upstream_tag }} (עברית)" \
+            --notes "גרסה מתורגמת אוטומטית לעברית המבוססת על שחרור ${{ steps.check.outputs.upstream_tag }} של InlitX."
