@@ -68,7 +68,7 @@ jobs:
         if: steps.check.outputs.needs_build == 'true'
         uses: subosito/flutter-action@v2
         with:
-          flutter-version: '3.41.5'
+          flutter-version: '3.50.2'
           channel: 'stable'   
           
       - name: Build Hebrew APK
