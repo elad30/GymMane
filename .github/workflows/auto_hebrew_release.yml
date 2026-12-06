@@ -18,13 +18,13 @@ jobs:
           fetch-depth: 0
 
       - name: Sync with Upstream InlitX/GymMane
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@https://github.com"
-          REPO_URL="https://""https://github.com""InlitX/GymMane.git"
-          git remote add upstream "$REPO_URL"
-          git fetch upstream --tags
-          git merge upstream/main --no-edit -X theirs || true
+          gh repo sync elad30/GymMane --source InlitX/GymMane --force || true
+          git pull origin main || true
 
       - name: Check Upstream Release vs Our Release
         id: check
