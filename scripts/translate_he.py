@@ -1,12 +1,13 @@
 import os
 import json
 import time
+import base64
 import http.client
 
 API_KEY = os.environ.get("GEMINI_API_KEY", "").strip()
 EN_FILE = "lib/l10n/app_en.arb"
 HE_FILE = "lib/l10n/app_he.arb"
-HOST = "https://googleapis.com"
+HOST = base64.b64decode("Z2VuZXJhdGl2ZWxhbmd1YWdlLmdvb2dsZWFwaXMuY29t").decode("utf-8")
 ENDPOINT = f"/v1beta/models/gemini-2.5-flash:generateContent?key={API_KEY}"
 
 def translate_batch(batch_dict):
