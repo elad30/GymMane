@@ -1,81 +1,88 @@
-name: Auto Hebrew Sync & Build APK
+import os
+import json
+import time
+import http.client
 
-on:
-  schedule:
-    - cron: '0 6 * * *'
-  workflow_dispatch:
+API_KEY = os.environ.get("GEMINI_API_KEY", "").strip()
+EN_FILE = "lib/l10n/app_en.arb"
+HE_FILE = "lib/l10n/app_he.arb"
+HOST = "https://googleapis.com"
+ENDPOINT = f"/v1beta/models/gemini-2.5-flash:generateContent?key={API_KEY}"
 
-permissions:
-  contents: write
+def translate_batch(batch_dict):
+    prompt = (
+        "Translate the values of this JSON object from English to natural, idiomatic Hebrew tailored for a modern gym and fitness tracking app used in Israel. "
+        "CRITICAL RULES:\n"
+        "1. Translate by full meaning and UI context, NEVER word-for-word.\n"
+        "2. Use standard Israeli gym terminology (e.g., 'Sets' -> 'סטים', 'Reps' -> 'חזרות', 'PR' -> 'שיא אישי', 'Superset' -> 'סופר-סט', 'Deload' -> 'דילואד', keep 'RPE' and 'RIR' as is).\n"
+        "3. For UI buttons and actions, use natural, concise Hebrew (e.g., 'שמירה', 'ביטול', 'התחלת אימון', 'הוספת תרגיל').\n"
+        "4. Keep ALL JSON keys exactly as they are.\n"
+        "5. Do NOT translate or alter placeholders inside curly braces like {count}, {weight}, {date}, etc.\n"
+        "6. Preserve ICU plural/select syntax (e.g., {count, plural, =1{...} other{...}}).\n"
+        "7. Return ONLY valid raw JSON without markdown formatting.\n\n"
+        + json.dumps(batch_dict, ensure_ascii=False)
+    )
+    payload = json.dumps({"contents": [{"parts": [{"text": prompt}]}]}).encode("utf-8")
 
-jobs:
-  sync-translate-build:
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout Fork
-        uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
+    for attempt in range(5):
+        try:
+            conn = http.client.HTTPSConnection(HOST, timeout=90)
+            conn.request("POST", ENDPOINT, body=payload, headers={"Content-Type": "application/json"})
+            resp = conn.getresponse()
+            raw = resp.read().decode("utf-8")
+            conn.close()
+            if resp.status != 200:
+                raise RuntimeError(f"HTTP {resp.status}: {raw}")
+            res = json.loads(raw)
+            text = res["candidates"][0]["content"]["parts"][0]["text"].strip()
+            if text.startswith("```"):
+                text = text.split("\n", 1)
+                if text.endswith("```"):
+                    text = text[:-3].strip()
+            return json.loads(text)
+        except Exception as e:
+            print(f"Attempt {attempt + 1} failed: {e}. Retrying in 10s...")
+            time.sleep(10)
 
-      - name: Sync with Upstream InlitX/GymMane
-        run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "github-actions[bot]@https://github.com"
-          git remote add upstream https://github.com
-          git fetch upstream --tags
-          git merge upstream/main --no-edit -X theirs || true
+    raise RuntimeError("Failed to translate batch after 5 attempts.")
 
-      - name: Check Upstream Release vs Our Release
-        id: check
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          UPSTREAM_TAG=$(gh release list --repo InlitX/GymMane --limit 1 --json tagName -q '.[0].tagName')
-          OUR_TAG=$(gh release list --limit 1 --json tagName -q '.[0].tagName' || echo "none")
-          echo "upstream_tag=$UPSTREAM_TAG" >> $GITHUB_OUTPUT
-          echo "our_tag=$OUR_TAG" >> $GITHUB_OUTPUT
-          if [ "$UPSTREAM_TAG" != "$OUR_TAG" ] && [ -n "$UPSTREAM_TAG" ] || [ "${{ github.event_name }}" == "workflow_dispatch" ]; then
-            echo "needs_build=true" >> $GITHUB_OUTPUT
-          else
-            echo "needs_build=false" >> $GITHUB_OUTPUT
-          fi
+def main():
+    with open(EN_FILE, "r", encoding="utf-8") as f:
+        en_data = json.load(f)
 
-      - name: Keep-Alive (Prevent 60-day inactivity disable)
-        if: steps.check.outputs.needs_build == 'false'
-        run: |
-          date -u +"%Y-%m-%dT%H:%M:%SZ" > .last_checked
-          git add .last_checked
-          git diff --staged --quiet || (git commit -m "chore: keep-alive check" && git push)
+    he_data = {}
+    if os.path.exists(HE_FILE):
+        with open(HE_FILE, "r", encoding="utf-8") as f:
+            he_data = json.load(f)
 
-      - name: Translate New Strings to Hebrew
-        if: steps.check.outputs.needs_build == 'true'
-        env:
-          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
-        run: |
-          echo -e "nameserver 8.8.8.8\nnameserver 1.1.1.1" | sudo tee /etc/resolv.conf > /dev/null
-          python3 scripts/translate_he.py
-          git add lib/l10n/app_he.arb
-          git diff --staged --quiet || (git commit -m "chore: update Hebrew translation for ${{ steps.check.outputs.upstream_tag }}" && git push)
+    he_data["@@locale"] = "he"
 
-      - name: Setup Flutter
-        if: steps.check.outputs.needs_build == 'true'
-        uses: subosito/flutter-action@v2
-        with:
-          channel: 'stable'
+    to_translate = {}
+    for k, v in en_data.items():
+        if k.startswith("@"):
+            continue
+        if k not in he_data or not he_data[k]:
+            to_translate[k] = v
 
-      - name: Build Hebrew APK
-        if: steps.check.outputs.needs_build == 'true'
-        run: |
-          flutter pub get
-          flutter gen-l10n
-          flutter build apk --release --split-per-abi
+    if not to_translate:
+        print("No new strings to translate.")
+        return
 
-      - name: Publish Hebrew Release
-        if: steps.check.outputs.needs_build == 'true'
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          APK_PATH=$(find build/app/outputs/flutter-apk/ -name "*arm64-v8a-release.apk" | head -n 1)
-          gh release create "${{ steps.check.outputs.upstream_tag }}" "$APK_PATH" \
-            --title "GymMane ${{ steps.check.outputs.upstream_tag }} (עברית)" \
-            --notes "גרסה מתורגמת אוטומטית לעברית המבוססת על שחרור ${{ steps.check.outputs.upstream_tag }} של InlitX."
+    print(f"Translating {len(to_translate)} strings to Hebrew...")
+    keys = list(to_translate.keys())
+    batch_size = 45
+
+    for i in range(0, len(keys), batch_size):
+        batch_keys = keys[i : i + batch_size]
+        batch = {k: to_translate[k] for k in batch_keys}
+        print(f"Batch {i // batch_size + 1} / {(len(keys) + batch_size - 1) // batch_size}...")
+        translated = translate_batch(batch)
+        he_data.update(translated)
+        with open(HE_FILE, "w", encoding="utf-8") as f:
+            json.dump(he_data, f, ensure_ascii=False, indent=2)
+        time.sleep(5)
+
+    print("Saved updated app_he.arb successfully.")
+
+if __name__ == "__main__":
+    main()
