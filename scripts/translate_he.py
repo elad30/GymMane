@@ -8,7 +8,7 @@ API_KEY = os.environ.get("GEMINI_API_KEY", "").strip()
 EN_FILE = "lib/l10n/app_en.arb"
 HE_FILE = "lib/l10n/app_he.arb"
 HOST = base64.b64decode("Z2VuZXJhdGl2ZWxhbmd1YWdlLmdvb2dsZWFwaXMuY29t").decode("utf-8")
-ENDPOINT = f"/v1beta/models/gemini-2.5-flash:generateContent?key={API_KEY}"
+ENDPOINT = f"/v1beta/models/gemini-3.5-flash-lite:generateContent?key={API_KEY}"
 
 def translate_batch(batch_dict):
     prompt = (
