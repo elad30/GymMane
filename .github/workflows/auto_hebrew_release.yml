@@ -34,11 +34,12 @@ jobs:
           OUR_TAG=$(gh release list --limit 1 --json tagName -q '.[0].tagName' || echo "none")
           echo "upstream_tag=$UPSTREAM_TAG" >> $GITHUB_OUTPUT
           echo "our_tag=$OUR_TAG" >> $GITHUB_OUTPUT
-          if [ "$UPSTREAM_TAG" != "$OUR_TAG" ] && [ -n "$UPSTREAM_TAG" ]; then
+          if [ "$UPSTREAM_TAG" != "$OUR_TAG" ] && [ -n "$UPSTREAM_TAG" ] || [ "${{ github.event_name }}" == "workflow_dispatch" ]; then
             echo "needs_build=true" >> $GITHUB_OUTPUT
           else
             echo "needs_build=false" >> $GITHUB_OUTPUT
           fi
+
 
       - name: Keep-Alive (Prevent 60-day inactivity disable)
         if: steps.check.outputs.needs_build == 'false'
