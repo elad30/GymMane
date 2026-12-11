@@ -253,13 +253,22 @@ mixin WorkoutState on FitCore, SettingsState, LibraryState, PlacesState, StatsSt
     final out = <SessionSet>[];
     var w = 0;
     final hold = nextHoldSeconds(id, nth);
+    final known = modeOf(id).isEmpty && !isRepsOnly(id) && lastSetsFor(id, nth).any((l) => l.counts);
+    double weightFor(PlannedSet p, SessionSet b, bool warm) {
+      final set = p.weightKg;
+      if (set == null) return warm ? warmWeight : b.weight;
+      if (warm || !known) return set;
+      if (hasProgress(id)) return b.weight;
+      return math.max(set, b.weight);
+    }
+
     for (final p in planned) {
       final warm = p.kind == SetKind.warmup;
       final b = warm || base.isEmpty ? first : base[(w++).clamp(0, base.length - 1)];
       final own = !warm && _drivesReps(id);
       out.add(SessionSet(
         own ? b.reps : p.reps ?? (warm ? 10 : b.reps),
-        own ? b.weight : p.weightKg ?? (warm ? warmWeight : b.weight),
+        own ? b.weight : weightFor(p, b, warm),
         false,
         kind: p.kind,
         sec: !warm && hold != null ? hold : p.sec ?? b.sec,
@@ -555,6 +564,7 @@ mixin WorkoutState on FitCore, SettingsState, LibraryState, PlacesState, StatsSt
   String? nextTargetLabel(String id) {
     final hold = nextHoldSeconds(id);
     if (hold != null) return durationLabel(hold);
+    if (!hasProgress(id)) return null;
     final target = nextTarget(id);
     if (target == null) return null;
     if (isRepsOnly(id)) return '${target.reps} ${t.repsCol.toLowerCase()}';
@@ -606,6 +616,13 @@ mixin WorkoutState on FitCore, SettingsState, LibraryState, PlacesState, StatsSt
     route = 'session';
     persistNow();
     notifyListeners();
+    if (countdownUntil == null) _sayNext();
+  }
+
+  void _sayNext() {
+    if (!voiceCoach || session == null || session!.manual || sessionPaused) return;
+    final next = voiceNext();
+    if (next != null) VoiceCoach.say(next, intlLocale);
   }
 
   void _lighten(WorkoutSession s) {
@@ -692,6 +709,7 @@ mixin WorkoutState on FitCore, SettingsState, LibraryState, PlacesState, StatsSt
     if (!sessionPaused && _runningSince != null && _runningSince!.isAfter(now)) _runningSince = now;
     persistNow();
     notifyListeners();
+    _sayNext();
   }
 
   void toggleSessionPause() {
@@ -1050,8 +1068,10 @@ mixin WorkoutState on FitCore, SettingsState, LibraryState, PlacesState, StatsSt
     final s = session!;
     final after = chain.where((i) => i > exIdx && s.exercises[i].hasUndone).toList();
     if (after.isNotEmpty) {
-      if (s.exercises[exIdx].jumpNext) startRest(mini: mini, seconds: rest);
+      final rests = s.exercises[exIdx].jumpNext;
+      if (rests) startRest(mini: mini, seconds: rest);
       s.currentIndex = after.first;
+      if (!rests) _sayNext();
       _persist();
       notifyListeners();
       return;
@@ -1204,6 +1224,7 @@ mixin WorkoutState on FitCore, SettingsState, LibraryState, PlacesState, StatsSt
     if (seconds <= 0) {
       session!.clearRest();
       notifyListeners();
+      _sayNext();
       return;
     }
 
@@ -2315,6 +2336,29 @@ mixin WorkoutState on FitCore, SettingsState, LibraryState, PlacesState, StatsSt
     return id;
   }
 
+  String routineFromLogged(LoggedSession s, String name) {
+    final exs = [for (final e in s.exercises) if (exerciseById(e.id) != null) e];
+    if (exs.isEmpty) return '';
+    final id = createRoutine(name);
+    for (final e in exs) {
+      final slot = addRoutineSlot(id, e.id);
+      if (slot.isEmpty || e.sets.isEmpty) continue;
+      setPlannedSets(id, slot, [
+        for (final st in e.sets)
+          PlannedSet(
+            reps: modeOf(e.id).isEmpty ? st.reps : null,
+            weightKg: st.weight > 0 ? st.weight : null,
+            kind: st.kind,
+            sec: st.sec,
+            km: st.km,
+          ),
+      ]);
+    }
+    persistNow();
+    notifyListeners();
+    return id;
+  }
+
   void saveSessionIntoRoutine({Set<String> skip = const {}}) {
     final r = sessionRoutine;
     if (r == null) return;
@@ -2603,6 +2647,15 @@ mixin WorkoutState on FitCore, SettingsState, LibraryState, PlacesState, StatsSt
 
   LoggedSession? get filedSession => _filed;
 
+  void fileHeart(({int avg, int max}) heart) {
+    final s = _filed;
+    if (s == null || s.hrAvg != null) return;
+    s.hrAvg = heart.avg;
+    s.hrMax = heart.max;
+    _persist();
+    notifyListeners();
+  }
+
   void renameSession(LoggedSession s, String name) {
     final clean = name.trim().isEmpty ? null : name.trim();
     if (!sessions.contains(s) || clean == s.name) return;
@@ -2766,91 +2819,6 @@ mixin WorkoutState on FitCore, SettingsState, LibraryState, PlacesState, StatsSt
   String get summaryDurationLabel {
     final d = session?.summaryDuration ?? 0;
     return '${d ~/ 60}:${(d % 60).toString().padLeft(2, '0')}';
-  }
-
-  ({String title, String body})? progressionLevelUpHint() {
-    final r = sessionRoutine;
-    final ls = _filed;
-    if (r == null || ls == null) return null;
-    final byId = {for (final ex in ls.exercises) ex.id: ex.workingSets};
-    bool hit(String id, int sets, {int minReps = 0, int minSec = 0, double minKg = 0}) {
-      final list = byId[id];
-      if (list == null || list.length < sets) return false;
-      return list.take(sets).every((s) => s.reps >= minReps && (s.sec ?? 0) >= minSec && s.weight >= minKg);
-    }
-
-    ({String title, String body}) ready(String current, String next) =>
-        (title: t.progLevelReadyTitle(next), body: t.progLevelReadyBody(current));
-
-    ({String title, String body}) mastered(String level) =>
-        (title: t.progLevelMasteredTitle(level), body: t.progLevelMasteredBody);
-
-    final n = r.name.trim();
-    switch (n) {
-      case 'Push-ups · Level 1':
-        if (hit('negative-push-up', 3, minReps: 8)) return ready(n, 'Push-ups · Level 2');
-      case 'Push-ups · Level 2':
-        if (hit('I4hDWkc', 3, minReps: 12)) return ready(n, 'Push-ups · Level 3');
-      case 'Push-ups · Level 3':
-        if (hit('bodyweight-tricep-extension', 3, minReps: 8) &&
-            hit('x6KpKpq', 3, minReps: 12) &&
-            hit('wide-push-up', 3, minReps: 6) &&
-            hit('I4hDWkc', 3, minReps: 8) &&
-            hit('negative-push-up', 3, minReps: 4)) {
-          return ready(n, 'Push-ups · Level 4');
-        }
-      case 'Push-ups · Level 4':
-        if (hit('A9qxk2F', 5, minReps: 2) &&
-            hit('wigSg76', 3, minReps: 6) &&
-            hit('x6KpKpq', 3, minReps: 10) &&
-            hit('I4hDWkc', 5, minReps: 10) &&
-            hit('plank-hold', 5, minSec: 60)) {
-          return ready(n, 'Push-ups · Level 5');
-        }
-      case 'Push-ups · Level 5':
-        if (hit('one-arm-push-up', 3, minReps: 1)) return mastered(n);
-      case 'Pull-ups · Level 1':
-        if (hit('eZyBC3j', 3, minReps: 12, minKg: 30) && hit('dead-hang-hold', 3, minSec: 60)) {
-          return ready(n, 'Pull-ups · Level 2');
-        }
-      case 'Pull-ups · Level 2':
-        if (hit('incline-row', 3, minReps: 10) && hit('uTBt1HV', 3, minReps: 10)) {
-          return ready(n, 'Pull-ups · Level 3');
-        }
-      case 'Pull-ups · Level 3':
-        if (hit('kiJ4Z2K', 3, minReps: 4) &&
-            hit('incline-row', 4, minReps: 10) &&
-            hit('uTBt1HV', 4, minReps: 10)) {
-          return ready(n, 'Pull-ups · Level 4');
-        }
-      case 'Pull-ups · Level 4':
-        if (hit('negative-pull-up', 5, minReps: 1) && hit('kiJ4Z2K', 3, minReps: 4)) {
-          return ready(n, 'Pull-ups · Level 5');
-        }
-      case 'Pull-ups · Level 5':
-        if (hit('lBDjFxJ', 5, minReps: 2)) return mastered(n);
-      case 'Pistol Squats · Level 1':
-        if (hit('deep-squat', 3, minReps: 10) &&
-            hit('narrow-stance-squat', 3, minReps: 10) &&
-            hit('6YUfHPL', 3, minReps: 12)) {
-          return ready(n, 'Pistol Squats · Level 2');
-        }
-      case 'Pistol Squats · Level 2':
-        if (hit('bulgarian-split-squat', 3, minReps: 6)) return ready(n, 'Pistol Squats · Level 3');
-      case 'Pistol Squats · Level 3':
-        if (hit('cossack-squat', 3, minReps: 6) && hit('bulgarian-split-squat', 3, minReps: 6)) {
-          return ready(n, 'Pistol Squats · Level 4');
-        }
-      case 'Pistol Squats · Level 4':
-        if (hit('single-leg-box-squat', 3, minReps: 10) ||
-            hit('assisted-pistol-squat', 3, minReps: 10) ||
-            hit('eccentric-pistol-squat', 3, minReps: 4)) {
-          return ready(n, 'Pistol Squats · Level 5');
-        }
-      case 'Pistol Squats · Level 5':
-        if (hit('pistol-squat', 5, minReps: 2)) return mastered(n);
-    }
-    return null;
   }
 
   void saveAndExit() {

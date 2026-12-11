@@ -6,7 +6,10 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
+import android.os.Bundle
 import android.os.Environment
+import android.os.Handler
+import android.os.Looper
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
@@ -15,6 +18,7 @@ import android.view.InputDevice
 import android.view.MotionEvent
 import android.view.ViewConfiguration
 import android.view.WindowManager
+import androidx.wear.ambient.AmbientLifecycleObserver
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.embedding.engine.FlutterShellArgs
@@ -27,6 +31,40 @@ class MainActivity : FlutterActivity() {
     private var incomingChannel: MethodChannel? = null
     private var rotaryChannel: MethodChannel? = null
     private var openChannel: MethodChannel? = null
+    private var screenChannel: MethodChannel? = null
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        if (!packageManager.hasSystemFeature(PackageManager.FEATURE_WATCH)) return
+        runCatching {
+            lifecycle.addObserver(
+                AmbientLifecycleObserver(
+                    this,
+                    object : AmbientLifecycleObserver.AmbientLifecycleCallback {
+                        override fun onEnterAmbient(ambientDetails: AmbientLifecycleObserver.AmbientDetails) {
+                            screenChannel?.invokeMethod("ambient", true)
+                        }
+
+                        override fun onExitAmbient() {
+                            screenChannel?.invokeMethod("ambient", false)
+                        }
+                    },
+                ),
+            )
+        }
+    }
+
+    private var reused = false
+    private var keepEngine = false
+
+    override fun provideFlutterEngine(context: Context): FlutterEngine? {
+        val e = kept ?: return null
+        kept = null
+        reused = true
+        return e
+    }
+
+    override fun shouldDestroyEngineWithHost(): Boolean = !keepEngine
 
     override fun getFlutterShellArgs(): FlutterShellArgs {
         val args = super.getFlutterShellArgs()
@@ -94,29 +132,24 @@ class MainActivity : FlutterActivity() {
             }
         }
 
-        MethodChannel(messenger, "gymmane/screen").setMethodCallHandler { call, result ->
+        val screen = MethodChannel(messenger, "gymmane/screen")
+        screenChannel = screen
+        screen.setMethodCallHandler { call, result ->
             val on = call.argument<Boolean>("on") ?: false
             when (call.method) {
                 "keepOn" -> {
-                    if (on) {
-                        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-                    } else {
-                        window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-                    }
+                    keepScreenOn = on
+                    applyWindow()
                     result.success(null)
                 }
                 "bright" -> {
-                    val params = window.attributes
-                    params.screenBrightness =
-                        if (on) WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_FULL else WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE
-                    window.attributes = params
+                    brightness = if (on) WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_FULL else WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE
+                    applyWindow()
                     result.success(null)
                 }
                 "dim" -> {
-                    val params = window.attributes
-                    params.screenBrightness =
-                        if (on) 0.02f else WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE
-                    window.attributes = params
+                    brightness = if (on) 0.02f else WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE
+                    applyWindow()
                     result.success(null)
                 }
                 "ongoing" -> {
@@ -139,18 +172,21 @@ class MainActivity : FlutterActivity() {
         }
         openChannel = open
 
+        val app = applicationContext
         val live = MethodChannel(messenger, "gymmane/live")
         live.setMethodCallHandler { call, result ->
             when (call.method) {
                 "update" -> {
                     val args = call.arguments as? Map<*, *>
-                    if (args != null) LiveNotifier.update(this, args)
+                    if (args != null) LiveNotifier.update(app, args)
                     result.success(null)
                 }
                 "end" -> {
-                    LiveNotifier.cancel(this)
+                    LiveNotifier.cancel(app)
                     result.success(null)
+                    releaseKept(flutterEngine)
                 }
+                "takePending" -> result.success(LiveNotifier.takePending(app))
                 else -> result.notImplemented()
             }
         }
@@ -179,7 +215,8 @@ class MainActivity : FlutterActivity() {
                 }
                 "maxRefresh" -> result.success(maxRefreshRate())
                 "setHighRefresh" -> {
-                    setHighRefresh(call.argument<Boolean>("on") ?: false)
+                    highRefresh = call.argument<Boolean>("on") ?: false
+                    setHighRefresh(highRefresh)
                     result.success(null)
                 }
                 else -> result.notImplemented()
@@ -196,6 +233,25 @@ class MainActivity : FlutterActivity() {
         WatchLinkBridge.attach(this, MethodChannel(messenger, WatchLinkBridge.CHANNEL))
         QuickTiles.attach(this, MethodChannel(messenger, QuickTiles.CHANNEL))
         VideoBridge.attach(this, MethodChannel(messenger, VideoBridge.CHANNEL))
+        HeartBridge.attach(this, MethodChannel(messenger, HeartBridge.CHANNEL))
+        StrapBridge.attach(this, MethodChannel(messenger, StrapBridge.CHANNEL))
+
+        if (reused) {
+            applyWindow()
+            if (highRefresh) setHighRefresh(true)
+            deliver(intent)
+        }
+    }
+
+    private fun applyWindow() {
+        if (keepScreenOn) {
+            window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        } else {
+            window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        }
+        val params = window.attributes
+        params.screenBrightness = brightness
+        window.attributes = params
     }
 
     private fun currentDisplay(): android.view.Display? =
@@ -287,12 +343,15 @@ class MainActivity : FlutterActivity() {
             return
         }
         if (BackupBridge.onActivityResult(this, requestCode, resultCode, data)) return
+        if (StrapBridge.onActivityResult(requestCode, resultCode, data)) return
         super.onActivityResult(requestCode, resultCode, data)
     }
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         if (HealthBridge.onPermissionResult(requestCode, grantResults)) return
         if (WatchLinkBridge.onPermissionResult(requestCode, grantResults)) return
+        if (HeartBridge.onPermissionResult(requestCode, grantResults)) return
+        if (StrapBridge.onPermissionResult(requestCode, grantResults)) return
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
     }
 
@@ -318,18 +377,20 @@ class MainActivity : FlutterActivity() {
         openChannel = null
         NfcBridge.detach(this)
         WatchLinkBridge.detach()
-        LiveNotifier.dart = null
         HealthBridge.channel = null
-        if (isFinishing) {
-            LiveNotifier.cancel(this)
-            WearOngoing.stop(this)
-        }
+        keepEngine = LiveNotifier.active
+        if (keepEngine) kept = flutterEngine else LiveNotifier.dart = null
+        if (isFinishing) WearOngoing.stop(this)
         super.cleanUpFlutterEngine(flutterEngine)
     }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
+        deliver(intent)
+    }
+
+    private fun deliver(intent: Intent) {
         val open = takeOpen(intent)
         if (open != null) {
             openChannel?.invokeMethod("open", open)
@@ -345,6 +406,7 @@ class MainActivity : FlutterActivity() {
 
     override fun onResume() {
         super.onResume()
+        if (keepScreenOn) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         NfcBridge.resume(this)
     }
 
@@ -437,5 +499,20 @@ class MainActivity : FlutterActivity() {
 
     companion object {
         private const val SOUND_REQUEST = 7311
+
+        private var kept: FlutterEngine? = null
+        private var keepScreenOn = false
+        private var brightness = WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE
+        private var highRefresh = false
+
+        private fun releaseKept(engine: FlutterEngine) {
+            Handler(Looper.getMainLooper()).post {
+                if (kept === engine && !LiveNotifier.active) {
+                    kept = null
+                    LiveNotifier.dart = null
+                    engine.destroy()
+                }
+            }
+        }
     }
 }
