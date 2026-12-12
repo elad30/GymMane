@@ -34,6 +34,8 @@ int heatLevel(double v) {
 }
 
 abstract class FitCore extends ChangeNotifier {
+  static const liveStaleAfter = Duration(hours: 6);
+
   Map<String, dynamic> toJson();
 
   void healthSave(LoggedSession s) {}
@@ -328,9 +330,7 @@ abstract class FitCore extends ChangeNotifier {
 
   int get routeDepth => _routeStack.length;
 
-  String get navSlot => 'exercises';
-
-  bool get showNav => const ['home', 'progress', 'exercises', 'settings'].contains(route) || route == navSlot;
+  bool get showNav => const ['home', 'progress', 'exercises', 'settings'].contains(route);
 
   void setUnits(String u) {
     units = u;

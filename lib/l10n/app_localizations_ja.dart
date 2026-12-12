@@ -1804,6 +1804,19 @@ class AppLocalizationsJa extends AppLocalizations {
   String get mathInsideWhy => 'ボリューム、記録、セットはあなた自身のデータから計算されます。見た目だけの数字はありません。';
 
   @override
+  String get aboutToolsTitle => 'Calculators that show the maths';
+
+  @override
+  String get aboutToolsWhy =>
+      '1RM, plates, calories, body fat, protein, water and more, each with its published formula.';
+
+  @override
+  String get aboutContact => 'Contact and support';
+
+  @override
+  String get writeToMe => 'Write to me';
+
+  @override
   String get streakCaps => '連続';
 
   @override
@@ -2231,6 +2244,10 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get importOtherCsv => '日付、種目、回数、重量を含むその他のCSV';
+
+  @override
+  String get importAppsHint =>
+      'Your workouts are added to what you already have. Nothing is replaced, and workouts you already imported are skipped.';
 
   @override
   String get importAskApp => '別のアプリが必要ですか？追加をリクエスト';
@@ -3960,6 +3977,16 @@ class AppLocalizationsJa extends AppLocalizations {
   String get keepScreenOnHint => 'トレーニング中は画面を消さない';
 
   @override
+  String get librePodsHrmSetting => 'Control AirPods heart rate with LibrePods';
+
+  @override
+  String get librePodsHrmHint =>
+      'Starts heart rate on your AirPods Pro 3 with the workout, shows it live and stops it at the end';
+
+  @override
+  String get librePodsHrmMissing => 'LibrePods isn\'t installed, so this does nothing yet';
+
+  @override
   String get demoSizeRowHint => 'トレーニング中の種目のイラスト';
 
   @override
@@ -4855,6 +4882,34 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get nutritionAboutSuggest => 'アイデアを提案';
+
+  @override
+  String get betaAboutTitle => 'About the beta';
+
+  @override
+  String get betaAboutWhyTitle => 'Why they are in beta';
+
+  @override
+  String get betaAboutWhy =>
+      'Routes and Recovery already work, but they are young. Some screens and details may still change while they get polished.';
+
+  @override
+  String get betaAboutDataTitle => 'Your data is safe';
+
+  @override
+  String get betaAboutData =>
+      'What you log here is saved like the rest and goes into your backup. Turning a beta off only hides it: your data stays.';
+
+  @override
+  String get betaAboutNextTitle => 'What comes next';
+
+  @override
+  String get betaAboutNext =>
+      'They get better with each version, partly thanks to what you tell me. When they feel finished they leave beta, just like Nutrition did.';
+
+  @override
+  String get betaAboutIdeas =>
+      'Found something odd or miss a feature? Tell me on GitHub and it goes on the list.';
 
   @override
   String get nutritionAboutOk => 'わかった';
@@ -6705,6 +6760,31 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get notifFastLiveChannelWhy => 'ファスティング中の静かなカウントダウン。';
+
+  @override
+  String get notifRecoveryChannel => 'Recovery timer';
+
+  @override
+  String get notifRecoveryChannelWhy => 'Tells you when a sauna or cold plunge phase is over';
+
+  @override
+  String get notifRecoveryLiveChannel => 'Recovery in progress';
+
+  @override
+  String get notifRecoveryLiveChannelWhy => 'Shows the running sauna or cold plunge timer.';
+
+  @override
+  String notifRecoveryGoalAt(String time) {
+    return 'Goal at $time';
+  }
+
+  @override
+  String get notifRecoveryGoal => 'Goal reached';
+
+  @override
+  String notifRecoveryPhaseNow(String done, String next) {
+    return '$done over · $next now';
+  }
 
   @override
   String get notifFastChannel => 'ファスティング';
