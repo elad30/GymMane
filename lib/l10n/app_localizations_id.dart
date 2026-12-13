@@ -1768,9 +1768,6 @@ class AppLocalizationsId extends AppLocalizations {
   }
 
   @override
-  String get aboutBlurb => 'Dibuat oleh orang yang angkat beban, untuk orang yang angkat beban.';
-
-  @override
   String get freeForever => 'Gratis selamanya';
 
   @override
@@ -1814,11 +1811,10 @@ class AppLocalizationsId extends AppLocalizations {
       'Volume, rekor, dan runtutan berasal dari set-mu sendiri. Tidak ada yang sekadar hiasan.';
 
   @override
-  String get aboutToolsTitle => 'Calculators that show the maths';
+  String get aboutToolsTitle => 'Calculators';
 
   @override
-  String get aboutToolsWhy =>
-      '1RM, plates, calories, body fat, protein, water and more, each with its published formula.';
+  String get aboutToolsWhy => '1RM, plates, calories and more, each with its formula.';
 
   @override
   String get aboutContact => 'Contact and support';
@@ -2615,6 +2611,38 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get awardSets10000Line => 'Ten thousand sets finished, one at a time.';
+
+  @override
+  String get awardWinterName => 'Winter edition';
+
+  @override
+  String get awardWinterLine => 'Five workouts between 20 December and 6 January. Only while winter lasts.';
+
+  @override
+  String get festiveSetting => 'Christmas';
+
+  @override
+  String get festiveSettingHint => 'Snow, a hat and lights until 6 January';
+
+  @override
+  String get festiveEve => 'Christmas Eve';
+
+  @override
+  String get festiveChristmas => 'Christmas Day';
+
+  @override
+  String get festiveNewYearsEve => 'New Year\'s Eve';
+
+  @override
+  String get festiveNewYear => 'New Year\'s Day';
+
+  @override
+  String get festiveKings => 'Epiphany';
+
+  @override
+  String yearCardTitle(String year) {
+    return 'Your $year';
+  }
 
   @override
   String get awardTonnes10Name => 'Sepuluh ton';
@@ -8074,8 +8102,14 @@ class AppLocalizationsId extends AppLocalizations {
   String get autoBackupMerged => 'Perubahan dari perangkatmu yang lain sudah masuk';
 
   @override
-  String get autoBackupSyncHint =>
-      'Bagikan folder ini dengan Syncthing dan tiap perangkat mengambil yang ditinggalkan perangkat lain di sini. Penggabungan tidak pernah menghapus apa pun.';
+  String get autoBackupShareHint =>
+      'Share this folder with Syncthing and each device brings in what the others leave here.';
+
+  @override
+  String get autoBackupKeepSync => 'Keep devices in sync';
+
+  @override
+  String get autoBackupKeepSyncHint => 'Saves after each change and checks the folder every few minutes';
 
   @override
   String get webPhoneFolder => 'Folder bersama';
@@ -9671,4 +9705,14 @@ class AppLocalizationsId extends AppLocalizations {
   @override
   String get voicePointStart =>
       'When you start, it tells you the first set. If you don\'t rest, it tells you the next one right away.';
+
+  @override
+  String get dayStartSetting => 'Day starts';
+
+  @override
+  String get dayStartMidnight => 'Midnight';
+
+  @override
+  String get dayStartHint =>
+      'Anything you log before this time (workouts, meals, water) counts for the day before. Handy if you go to bed late.';
 }

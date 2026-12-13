@@ -1809,9 +1809,6 @@ class AppLocalizationsEs extends AppLocalizations {
   }
 
   @override
-  String get aboutBlurb => 'Hecha por gente que entrena, para gente que entrena.';
-
-  @override
   String get freeForever => 'Gratis para siempre';
 
   @override
@@ -1855,11 +1852,10 @@ class AppLocalizationsEs extends AppLocalizations {
       'El volumen, los récords y la racha salen de tus series. Aquí no hay nada decorativo.';
 
   @override
-  String get aboutToolsTitle => 'Calculadoras que enseñan la cuenta';
+  String get aboutToolsTitle => 'Calculadoras';
 
   @override
-  String get aboutToolsWhy =>
-      '1RM, discos, calorías, grasa corporal, proteína, agua y más, cada una con su fórmula publicada.';
+  String get aboutToolsWhy => '1RM, discos, calorías y más, cada una con su fórmula.';
 
   @override
   String get aboutContact => 'Contacto y apoyo';
@@ -2672,6 +2668,39 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get awardSets10000Line => 'Diez mil series terminadas, una a una.';
+
+  @override
+  String get awardWinterName => 'Edición de invierno';
+
+  @override
+  String get awardWinterLine =>
+      'Cinco entrenos entre el 20 de diciembre y el 6 de enero. Solo mientras dura el invierno.';
+
+  @override
+  String get festiveSetting => 'Navidad';
+
+  @override
+  String get festiveSettingHint => 'Nieve, gorro y luces hasta el 6 de enero';
+
+  @override
+  String get festiveEve => 'Nochebuena';
+
+  @override
+  String get festiveChristmas => 'Navidad';
+
+  @override
+  String get festiveNewYearsEve => 'Nochevieja';
+
+  @override
+  String get festiveNewYear => 'Año Nuevo';
+
+  @override
+  String get festiveKings => 'Reyes';
+
+  @override
+  String yearCardTitle(String year) {
+    return 'Tu $year';
+  }
 
   @override
   String get awardTonnes10Name => 'Diez toneladas';
@@ -6987,28 +7016,28 @@ class AppLocalizationsEs extends AppLocalizations {
   String get notifFastLiveChannelWhy => 'Una cuenta atrás silenciosa mientras ayunas.';
 
   @override
-  String get notifRecoveryChannel => 'Recovery timer';
+  String get notifRecoveryChannel => 'Temporizador de recuperación';
 
   @override
-  String get notifRecoveryChannelWhy => 'Tells you when a sauna or cold plunge phase is over';
+  String get notifRecoveryChannelWhy => 'Te avisa cuando termina una fase de sauna o de frío';
 
   @override
-  String get notifRecoveryLiveChannel => 'Recovery in progress';
+  String get notifRecoveryLiveChannel => 'Recuperación en marcha';
 
   @override
-  String get notifRecoveryLiveChannelWhy => 'Shows the running sauna or cold plunge timer.';
+  String get notifRecoveryLiveChannelWhy => 'Muestra el temporizador de sauna o de frío en marcha.';
 
   @override
   String notifRecoveryGoalAt(String time) {
-    return 'Goal at $time';
+    return 'Objetivo a las $time';
   }
 
   @override
-  String get notifRecoveryGoal => 'Goal reached';
+  String get notifRecoveryGoal => 'Objetivo cumplido';
 
   @override
   String notifRecoveryPhaseNow(String done, String next) {
-    return '$done over · $next now';
+    return '$done terminado · ahora $next';
   }
 
   @override
@@ -8244,8 +8273,14 @@ class AppLocalizationsEs extends AppLocalizations {
   String get autoBackupMerged => 'Ya tienes los cambios de tus otros dispositivos';
 
   @override
-  String get autoBackupSyncHint =>
-      'Comparte esta carpeta con Syncthing y cada dispositivo trae lo que dejan los otros. Al juntar nunca se borra nada.';
+  String get autoBackupShareHint =>
+      'Comparte esta carpeta con Syncthing y cada dispositivo trae lo que dejan los otros.';
+
+  @override
+  String get autoBackupKeepSync => 'Mantener sincronizados';
+
+  @override
+  String get autoBackupKeepSyncHint => 'Guarda tras cada cambio y mira la carpeta cada pocos minutos';
 
   @override
   String get webPhoneFolder => 'Carpeta compartida';
@@ -9842,4 +9877,14 @@ class AppLocalizationsEs extends AppLocalizations {
   @override
   String get voicePointStart =>
       'Al empezar te dice la primera serie. Si no descansas, te dice la siguiente al momento.';
+
+  @override
+  String get dayStartSetting => 'El día empieza';
+
+  @override
+  String get dayStartMidnight => 'Medianoche';
+
+  @override
+  String get dayStartHint =>
+      'Lo que apuntes antes de esta hora (entrenos, comidas, agua) cuenta para el día anterior. Útil si te acuestas tarde.';
 }

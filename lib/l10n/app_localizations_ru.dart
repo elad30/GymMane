@@ -1859,9 +1859,6 @@ class AppLocalizationsRu extends AppLocalizations {
   }
 
   @override
-  String get aboutBlurb => 'Сделано теми, кто тягает, для тех, кто тягает.';
-
-  @override
   String get freeForever => 'Бесплатно навсегда';
 
   @override
@@ -1905,11 +1902,10 @@ class AppLocalizationsRu extends AppLocalizations {
       'Объём, рекорды и серии считаются по твоим подходам. Здесь ничего не нарисовано для красоты.';
 
   @override
-  String get aboutToolsTitle => 'Calculators that show the maths';
+  String get aboutToolsTitle => 'Calculators';
 
   @override
-  String get aboutToolsWhy =>
-      '1RM, plates, calories, body fat, protein, water and more, each with its published formula.';
+  String get aboutToolsWhy => '1RM, plates, calories and more, each with its formula.';
 
   @override
   String get aboutContact => 'Contact and support';
@@ -2749,6 +2745,38 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get awardSets10000Line => 'Ten thousand sets finished, one at a time.';
+
+  @override
+  String get awardWinterName => 'Winter edition';
+
+  @override
+  String get awardWinterLine => 'Five workouts between 20 December and 6 January. Only while winter lasts.';
+
+  @override
+  String get festiveSetting => 'Christmas';
+
+  @override
+  String get festiveSettingHint => 'Snow, a hat and lights until 6 January';
+
+  @override
+  String get festiveEve => 'Christmas Eve';
+
+  @override
+  String get festiveChristmas => 'Christmas Day';
+
+  @override
+  String get festiveNewYearsEve => 'New Year\'s Eve';
+
+  @override
+  String get festiveNewYear => 'New Year\'s Day';
+
+  @override
+  String get festiveKings => 'Epiphany';
+
+  @override
+  String yearCardTitle(String year) {
+    return 'Your $year';
+  }
 
   @override
   String get awardTonnes10Name => 'Десять тонн';
@@ -8531,8 +8559,14 @@ class AppLocalizationsRu extends AppLocalizations {
   String get autoBackupMerged => 'Изменения с других устройств уже здесь';
 
   @override
-  String get autoBackupSyncHint =>
-      'Поделись этой папкой через Syncthing, и каждое устройство будет забирать то, что здесь оставляют другие. Объединение никогда ничего не удаляет.';
+  String get autoBackupShareHint =>
+      'Share this folder with Syncthing and each device brings in what the others leave here.';
+
+  @override
+  String get autoBackupKeepSync => 'Keep devices in sync';
+
+  @override
+  String get autoBackupKeepSyncHint => 'Saves after each change and checks the folder every few minutes';
 
   @override
   String get webPhoneFolder => 'Общая папка';
@@ -10143,4 +10177,14 @@ class AppLocalizationsRu extends AppLocalizations {
   @override
   String get voicePointStart =>
       'When you start, it tells you the first set. If you don\'t rest, it tells you the next one right away.';
+
+  @override
+  String get dayStartSetting => 'Day starts';
+
+  @override
+  String get dayStartMidnight => 'Midnight';
+
+  @override
+  String get dayStartHint =>
+      'Anything you log before this time (workouts, meals, water) counts for the day before. Handy if you go to bed late.';
 }

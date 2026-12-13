@@ -15,6 +15,7 @@ import '../services/media_store.dart';
 import '../state/fit_state.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_theme.dart';
+import '../widgets/snow.dart';
 import '../widgets/body_map.dart';
 import '../widgets/check_in.dart';
 import '../widgets/charts.dart';
@@ -300,7 +301,7 @@ class ProgressScreen extends StatelessWidget {
   }
 
   Widget _consistency(BuildContext context, GymColors gc) {
-    return Container(
+    final card = Container(
       padding: const EdgeInsets.fromLTRB(18, 16, 18, 18),
       decoration: BoxDecoration(color: gc.bgRaised, borderRadius: BorderRadius.circular(22)),
       child: Column(
@@ -374,6 +375,7 @@ class ProgressScreen extends StatelessWidget {
         ],
       ),
     );
+    return fit.festive ? SnowCap(seed: 7, child: card) : card;
   }
 
   Widget _totals(GymColors gc) {
@@ -407,7 +409,7 @@ class ProgressScreen extends StatelessWidget {
     final start = fit.weekStartDate;
     final sets = List<int>.filled(7, 0);
     for (final session in fit.sessions) {
-      final day = DateTime(session.day.year, session.day.month, session.day.day);
+      final day = session.dayKey;
       final i = day.difference(start).inDays;
       if (i < 0 || i >= 7) continue;
       for (final e in session.exercises) {
@@ -610,6 +612,11 @@ class ProgressScreen extends StatelessWidget {
   }
 
   Widget _timelineCard(GymColors gc) {
+    final card = _timelineBody(gc);
+    return fit.festive ? SnowCap(seed: 13, from: 0.55, depth: 0.85, child: card) : card;
+  }
+
+  Widget _timelineBody(GymColors gc) {
     final pair = fit.comparePair;
     final last = fit.lastEntry;
     final left = fit.daysUntilPhoto;
@@ -1117,7 +1124,7 @@ class _BodyweightSheetState extends State<_BodyweightSheet> {
   List<(DateTime, double)> _groups(List<BodyweightEntry> entries, String by) {
     final sums = <DateTime, (double, int)>{};
     for (final e in entries) {
-      final d = DateTime(e.date.year, e.date.month, e.date.day);
+      final d = dayOf(e.date);
       final start = switch (by) {
         'year' => DateTime(d.year),
         'month' => DateTime(d.year, d.month),
@@ -1156,7 +1163,7 @@ class _BodyweightSheetState extends State<_BodyweightSheet> {
       builder: (context, _) {
         final all = [...fit.bodyweight]..sort((a, b) => a.date.compareTo(b.date));
         final trend = fit.bodyweightTrend;
-        final from = _days == 0 ? null : shiftDays(DateTime.now(), -_days);
+        final from = _days == 0 ? null : shiftDays(todayDate(), -_days);
         bool inRange(BodyweightEntry e) => from == null || !e.date.isBefore(from);
         final shown = all.where(inRange).toList();
         final trendShown = trend.where(inRange).toList();
@@ -1352,7 +1359,7 @@ class _BodyweightSheetState extends State<_BodyweightSheet> {
 const _recentWeights = 10;
 
 Map<DateTime, double> bodyfatByDay() => {
-      for (final m in fit.measureHistory('bodyfat').reversed) DateUtils.dateOnly(m.date): m.value,
+      for (final m in fit.measureHistory('bodyfat').reversed) dayOf(m.date): m.value,
     };
 
 Future<void> _deleteBodyweight(BuildContext context, BodyweightEntry e) async {
@@ -1374,7 +1381,7 @@ class BodyweightRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final gc = context.gc;
     final e = entry;
-    final bf = fat[DateUtils.dateOnly(e.date)];
+    final bf = fat[dayOf(e.date)];
     return Row(children: [
       Expanded(
         child: Padding(
@@ -2012,9 +2019,10 @@ class _StrengthCard extends StatelessWidget {
     String id,
     List<({String id, String name, int sessions})> tracked,
   ) {
-    final history = fit.exerciseHistory(id).reversed.toList();
-    final recent = history.length > 24 ? history.sublist(history.length - 24) : history;
-    final series = [for (final h in recent) (h.ex.bestOneRm * 10).round() / 10];
+    final days = fit.exerciseSeries(id, TrendKind.oneRm);
+    if (days.isEmpty) return [Text(t.strengthEmpty, style: AppTheme.s(13, color: gc.textSecondary))];
+    final recent = days.length > 24 ? days.sublist(days.length - 24) : days;
+    final series = [for (final h in recent) h.value];
     final first = series.first, last = series.last;
     final delta = last - first;
     final up = delta >= 0;
@@ -2471,8 +2479,7 @@ class _DaySheet extends StatelessWidget {
   }
 
   bool get _isFuture {
-    final now = DateTime.now();
-    return date.isAfter(DateTime(now.year, now.month, now.day, 23, 59));
+    return dayOf(date).isAfter(todayDate());
   }
 
   Widget _sessionHeader(BuildContext context, GymColors gc, LoggedSession s) {
@@ -2558,7 +2565,7 @@ class _DaySheet extends StatelessWidget {
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           const SheetHandle(),
           const SizedBox(height: 16),
-          SheetTitle(fit.sessionTitle(s) ?? t.longDate(s.day)),
+          SheetTitle(fit.sessionTitle(s) ?? t.longDate(s.dayKey)),
           const SizedBox(height: 14),
           OptionGroup([
             if (!fit.isSessionActive)
@@ -2655,7 +2662,7 @@ class _DaySheet extends StatelessWidget {
 
   Widget _sessionMeta(GymColors gc, LoggedSession s) {
     final parts = [
-      t.setCount(s.setCount),
+      t.setCount(s.shownSetCount),
       if (s.volume > 0) fit.volumeLabel(s.volume),
       if (s.durationSec > 0) '${(s.durationSec / 60).round()} min',
     ];

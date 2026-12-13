@@ -3344,12 +3344,6 @@ abstract class AppLocalizations {
   /// **'Version {v}'**
   String version(String v);
 
-  /// No description provided for @aboutBlurb.
-  ///
-  /// In en, this message translates to:
-  /// **'Built by lifters, for lifters.'**
-  String get aboutBlurb;
-
   /// No description provided for @freeForever.
   ///
   /// In en, this message translates to:
@@ -3431,13 +3425,13 @@ abstract class AppLocalizations {
   /// No description provided for @aboutToolsTitle.
   ///
   /// In en, this message translates to:
-  /// **'Calculators that show the maths'**
+  /// **'Calculators'**
   String get aboutToolsTitle;
 
   /// No description provided for @aboutToolsWhy.
   ///
   /// In en, this message translates to:
-  /// **'1RM, plates, calories, body fat, protein, water and more, each with its published formula.'**
+  /// **'1RM, plates, calories and more, each with its formula.'**
   String get aboutToolsWhy;
 
   /// No description provided for @aboutContact.
@@ -4957,6 +4951,66 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Ten thousand sets finished, one at a time.'**
   String get awardSets10000Line;
+
+  /// No description provided for @awardWinterName.
+  ///
+  /// In en, this message translates to:
+  /// **'Winter edition'**
+  String get awardWinterName;
+
+  /// No description provided for @awardWinterLine.
+  ///
+  /// In en, this message translates to:
+  /// **'Five workouts between 20 December and 6 January. Only while winter lasts.'**
+  String get awardWinterLine;
+
+  /// No description provided for @festiveSetting.
+  ///
+  /// In en, this message translates to:
+  /// **'Christmas'**
+  String get festiveSetting;
+
+  /// No description provided for @festiveSettingHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Snow, a hat and lights until 6 January'**
+  String get festiveSettingHint;
+
+  /// No description provided for @festiveEve.
+  ///
+  /// In en, this message translates to:
+  /// **'Christmas Eve'**
+  String get festiveEve;
+
+  /// No description provided for @festiveChristmas.
+  ///
+  /// In en, this message translates to:
+  /// **'Christmas Day'**
+  String get festiveChristmas;
+
+  /// No description provided for @festiveNewYearsEve.
+  ///
+  /// In en, this message translates to:
+  /// **'New Year\'s Eve'**
+  String get festiveNewYearsEve;
+
+  /// No description provided for @festiveNewYear.
+  ///
+  /// In en, this message translates to:
+  /// **'New Year\'s Day'**
+  String get festiveNewYear;
+
+  /// No description provided for @festiveKings.
+  ///
+  /// In en, this message translates to:
+  /// **'Epiphany'**
+  String get festiveKings;
+
+  /// No description provided for @yearCardTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Your {year}'**
+  String yearCardTitle(String year);
 
   /// No description provided for @awardTonnes10Name.
   ///
@@ -14462,11 +14516,23 @@ abstract class AppLocalizations {
   /// **'Changes from your other devices are in'**
   String get autoBackupMerged;
 
-  /// No description provided for @autoBackupSyncHint.
+  /// No description provided for @autoBackupShareHint.
   ///
   /// In en, this message translates to:
-  /// **'Share this folder with Syncthing and each device brings in what the others leave here. Merging never deletes anything.'**
-  String get autoBackupSyncHint;
+  /// **'Share this folder with Syncthing and each device brings in what the others leave here.'**
+  String get autoBackupShareHint;
+
+  /// No description provided for @autoBackupKeepSync.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep devices in sync'**
+  String get autoBackupKeepSync;
+
+  /// No description provided for @autoBackupKeepSyncHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Saves after each change and checks the folder every few minutes'**
+  String get autoBackupKeepSyncHint;
 
   /// No description provided for @webPhoneFolder.
   ///
@@ -17257,6 +17323,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'When you start, it tells you the first set. If you don\'t rest, it tells you the next one right away.'**
   String get voicePointStart;
+
+  /// No description provided for @dayStartSetting.
+  ///
+  /// In en, this message translates to:
+  /// **'Day starts'**
+  String get dayStartSetting;
+
+  /// No description provided for @dayStartMidnight.
+  ///
+  /// In en, this message translates to:
+  /// **'Midnight'**
+  String get dayStartMidnight;
+
+  /// No description provided for @dayStartHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Anything you log before this time (workouts, meals, water) counts for the day before. Handy if you go to bed late.'**
+  String get dayStartHint;
 }
 
 class _AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> {
