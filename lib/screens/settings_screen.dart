@@ -361,6 +361,33 @@ class SettingsScreen extends StatelessWidget {
                   ),
                   _prefRow(
                     gc,
+                    PhosphorIconsRegular.fire,
+                    t.warmupRest,
+                    StepperControl(
+                      value: fit.warmupRestSeconds == 0 ? t.restOff : clockLabel(fit.warmupRestSeconds),
+                      minWidth: 48,
+                      btnSize: 28,
+                      gap: 10,
+                      fontSize: 14,
+                      onDec: () => fit.setWarmupRest(fit.warmupRestSeconds - 5),
+                      onInc: () => fit.setWarmupRest(fit.warmupRestSeconds == 0 ? 45 : fit.warmupRestSeconds + 5),
+                      onEdit: () async {
+                        final v = await askRuler(context,
+                            title: t.warmupRest,
+                            value: fit.warmupRestSeconds.toDouble(),
+                            min: 0,
+                            max: 300,
+                            step: 5,
+                            majorEvery: 6,
+                            format: (v) => clockLabel(v.round()),
+                            tickLabel: (v) => clockLabel(v.round()));
+                        if (v != null) fit.setWarmupRest(v.round());
+                      },
+                    ),
+                    hint: t.warmupRestHint,
+                  ),
+                  _prefRow(
+                    gc,
                     PhosphorIconsRegular.timer,
                     t.miniRest,
                     StepperControl(
@@ -700,8 +727,8 @@ class SettingsScreen extends StatelessWidget {
           ]),
           const SizedBox(height: 18),
           _linkGroup(gc, [
-              (PhosphorIconsRegular.mapPin, t.placesLabel, fit.goPlaces),
-          ]),
+              (PhosphorIconsRegular.mapPin, t.placesGear, fit.goPlaces),
+          ], hints: [t.placesGearHint]),
         ];
       case 'alerts':
         return [
@@ -972,8 +999,12 @@ class SettingsScreen extends StatelessWidget {
               (PhosphorIconsRegular.checkCircle, t.addTodayWidget, () => _addWidget(context, 'TodayWidgetProvider')),
               (PhosphorIconsRegular.calendarCheck, t.addWeekWidget, () => _addWidget(context, 'WeekWidgetProvider')),
               if (!kIsWeb && Platform.isAndroid) ...[
+                (PhosphorIconsRegular.play, t.addSessionWidget, () => _addWidget(context, 'SessionWidgetProvider')),
                 (PhosphorIconsRegular.calendarBlank, t.addMonthWidget, () => _addWidget(context, 'MonthWidgetProvider')),
+                if (fit.stepsAvailable)
+                  (PhosphorIconsRegular.footprints, t.addStepsWidget, () => _addStepsWidget(context)),
                 (PhosphorIconsRegular.listBullets, t.addMusclesWidget, () => _addWidget(context, 'MusclesWidgetProvider')),
+                (PhosphorIconsRegular.check, t.addTodayMiniWidget, () => _addWidget(context, 'TodayMiniWidgetProvider')),
               ],
           ], hints: [
             t.widgetHintActivity,
@@ -981,7 +1012,7 @@ class SettingsScreen extends StatelessWidget {
             t.widgetHintBody,
             t.widgetHintToday,
             t.widgetHintWeek,
-            if (!kIsWeb && Platform.isAndroid) ...[t.widgetHintMonth, t.widgetHintMuscles],
+            if (!kIsWeb && Platform.isAndroid) ...[t.widgetHintSession, t.widgetHintMonth, if (fit.stepsAvailable) t.widgetHintSteps, t.widgetHintMuscles, t.widgetHintTodayMini],
           ]),
           if (!kIsWeb && Platform.isAndroid) ...[
             const SizedBox(height: 12),
@@ -1113,6 +1144,7 @@ class SettingsScreen extends StatelessWidget {
       ]),
       _Category('training', PhosphorIconsRegular.barbell, _sectionTitle('training'), [
         (t.restTimer, PhosphorIconsRegular.timer),
+        (t.warmupRest, PhosphorIconsRegular.fire),
         (t.miniRest, PhosphorIconsRegular.timer),
         (t.changeRest, PhosphorIconsRegular.timer),
         (t.sideRest, PhosphorIconsRegular.arrowsLeftRight),
@@ -1138,7 +1170,7 @@ class SettingsScreen extends StatelessWidget {
         (t.layoutSetting, PhosphorIconsRegular.rows),
         (t.demoSizeTitle, PhosphorIconsRegular.filmStrip),
         if (fit.demoSize != 'off') (t.demoLoopTitle, PhosphorIconsRegular.repeat),
-        (t.placesLabel, PhosphorIconsRegular.mapPin),
+        (t.placesGear, PhosphorIconsRegular.mapPin),
       ]),
       _Category('alerts', PhosphorIconsRegular.bellSimple, _sectionTitle('alerts'), [
         if (!kIsWeb) (t.trainReminder, PhosphorIconsRegular.bellSimple),
@@ -1166,6 +1198,8 @@ class SettingsScreen extends StatelessWidget {
           (t.addBodyWidget, PhosphorIconsRegular.person),
           (t.addTodayWidget, PhosphorIconsRegular.checkCircle),
           (t.addWeekWidget, PhosphorIconsRegular.calendarCheck),
+          if (onAndroid) (t.addSessionWidget, PhosphorIconsRegular.play),
+          if (onAndroid && fit.stepsAvailable) (t.addStepsWidget, PhosphorIconsRegular.footprints),
           if (onAndroid) (t.addMusclesWidget, PhosphorIconsRegular.listBullets),
           if (onAndroid) (t.widgetGlassSetting, PhosphorIconsRegular.drop),
           if (onAndroid && fit.widgetGlass) (t.widgetOpacity, PhosphorIconsRegular.circleHalf),
@@ -1228,7 +1262,21 @@ class SettingsScreen extends StatelessWidget {
     fit.setStrap('', '');
   }
 
-  Widget _prefRow(GymColors gc, IconData icon, String label, Widget control, {String? hint, Widget? badge}) {
+  Widget _prefRow(GymColors gc, IconData icon, String label, Widget control, {String? hint, Widget? badge}) =>
+      control is TinySwitch
+          ? _prefLine(gc, icon, label, control, hint: hint, badge: badge)
+          : Builder(builder: (context) {
+              if (MediaQuery.textScalerOf(context).scale(1) < 1.25) {
+                return _prefLine(gc, icon, label, control, hint: hint, badge: badge);
+              }
+              return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                _prefLine(gc, icon, label, const SizedBox.shrink(), hint: hint, badge: badge),
+                Align(alignment: AlignmentDirectional.centerEnd, child: control),
+                const SizedBox(height: 10),
+              ]);
+            });
+
+  Widget _prefLine(GymColors gc, IconData icon, String label, Widget control, {String? hint, Widget? badge}) {
     if (hint == null) {
       return _Flash(label: label, child: ConstrainedBox(
         constraints: const BoxConstraints(minHeight: 52),
@@ -1938,6 +1986,11 @@ class SettingsScreen extends StatelessWidget {
       ok = false;
     }
     if (!ok && context.mounted) _snack(context, t.cantOpenLink);
+  }
+
+  Future<void> _addStepsWidget(BuildContext context) async {
+    await fit.allowLiveSteps(again: true);
+    if (context.mounted) await _addWidget(context, 'StepsWidgetProvider');
   }
 
   Future<void> _addWidget(BuildContext context, String provider) async {
@@ -3132,7 +3185,7 @@ class _SettingsHomeState extends State<_SettingsHome> {
   }
 
   Widget _bar(double pad) {
-    final blur = EdgeBlur(height: pad + 64, sigma: 14);
+    final blur = HeadVeil(inset: pad);
     return AnimatedBuilder(
       animation: _scroll,
       builder: (context, _) {

@@ -10,6 +10,7 @@ import '../theme/app_colors.dart';
 import '../theme/app_theme.dart';
 import '../widgets/dialogs.dart';
 import '../widgets/glass.dart';
+import '../widgets/place_fix_sheet.dart';
 import '../widgets/ui_kit.dart';
 
 class PlacesScreen extends StatelessWidget {
@@ -209,10 +210,11 @@ class PlacesScreen extends StatelessWidget {
                   spacing: 8,
                   runSpacing: 8,
                   children: [
-                    for (final gear in kEquipment)
+                    for (final gear in placeGearChoices(place.equipment, kEquipment))
                       _gearChip(gc, place, gear),
                   ],
                 ),
+                if (on) const PlaceFixCard(),
                 if (place.equipment.contains('Barbell')) ...[
                   const SizedBox(height: 14),
                   _stockRow(gc, PhosphorIconsRegular.circlesThree, t.placePlates,

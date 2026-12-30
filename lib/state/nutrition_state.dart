@@ -27,6 +27,7 @@ mixin NutritionState on FitCore, ToolsState, StatsState {
   bool addBurned = false;
   bool nutritionBeta = true;
   bool useKj = false;
+  bool goalsPercent = false;
   bool vesselMotion = true;
   bool hcFood = false;
   Map<String, int>? _hcFoodSent;
@@ -84,7 +85,7 @@ mixin NutritionState on FitCore, ToolsState, StatsState {
   void setNutritionGoals(NutritionGoals g) {
     nutritionGoals = g;
     nutritionGoalsSet = true;
-    _persist();
+    _persistFood();
     notifyListeners();
   }
 
@@ -92,7 +93,7 @@ mixin NutritionState on FitCore, ToolsState, StatsState {
 
   void setRestGoals(NutritionGoals? g) {
     restGoals = g;
-    _persist();
+    _persistFood();
     notifyListeners();
   }
 
@@ -155,19 +156,25 @@ mixin NutritionState on FitCore, ToolsState, StatsState {
 
   void setAddBurned(bool on) {
     addBurned = on;
-    _persist();
+    _persistFood();
     notifyListeners();
   }
 
   void setVesselMotion(bool on) {
     vesselMotion = on;
-    _persist();
+    _persistFood();
+    notifyListeners();
+  }
+
+  void setGoalsPercent(bool on) {
+    goalsPercent = on;
+    _persistFood();
     notifyListeners();
   }
 
   void setUseKj(bool on) {
     useKj = on;
-    _persist();
+    _persistFood();
     notifyListeners();
   }
 
@@ -181,7 +188,7 @@ mixin NutritionState on FitCore, ToolsState, StatsState {
 
   void setWeightAim(String aim) {
     weightAim = const {'lose', 'gain', 'hold'}.contains(aim) ? aim : '';
-    _persist();
+    _persistFood();
     notifyListeners();
   }
 
@@ -231,7 +238,7 @@ mixin NutritionState on FitCore, ToolsState, StatsState {
 
   void setWeightGoal(double kg) {
     weightGoalKg = kg > 0 ? _round3(kg) : 0;
-    _persist();
+    _persistFood();
     notifyListeners();
   }
 
@@ -267,7 +274,7 @@ mixin NutritionState on FitCore, ToolsState, StatsState {
 
   Map<DateTime, List<FoodEntry>>? _foodByDay;
   int _foodByDayLen = -1;
-  Map<DateTime, int>? _waterByDay;
+  Map<DateTime, List<WaterSip>>? _waterByDay;
   int _waterByDayLen = -1;
 
   List<FoodItem>? _byUse;
@@ -281,7 +288,31 @@ mixin NutritionState on FitCore, ToolsState, StatsState {
     _recent = null;
   }
 
+  (int, int) _cacheRev = (-1, -1);
+
+  void _freshen() {
+    final rev = (_dataRev, _foodRev);
+    if (_cacheRev == rev) return;
+    _cacheRev = rev;
+    _byUse = null;
+    _recent = null;
+    if (_indexCutoff != dayCutoffHour || !listEquals(_foodSeen, foodLog)) {
+      _foodByDay = null;
+      _foodSeen = List.of(foodLog);
+    }
+    if (_indexCutoff != dayCutoffHour || !listEquals(_waterSeen, waterLog)) {
+      _waterByDay = null;
+      _waterSeen = List.of(waterLog);
+    }
+    _indexCutoff = dayCutoffHour;
+  }
+
+  List<FoodEntry> _foodSeen = const [];
+  List<WaterSip> _waterSeen = const [];
+  int _indexCutoff = -1;
+
   bool _cacheStale() {
+    _freshen();
     if (_cacheLen == foodLog.length) return false;
     _cacheLen = foodLog.length;
     _byUse = null;
@@ -289,13 +320,8 @@ mixin NutritionState on FitCore, ToolsState, StatsState {
     return true;
   }
 
-  @override
-  void notifyListeners() {
-    _dropCaches();
-    super.notifyListeners();
-  }
-
-  List<FoodEntry> entriesOn(DateTime day) {
+  Map<DateTime, List<FoodEntry>> get _foodIndex {
+    _freshen();
     var index = _foodByDay;
     if (index == null || _foodByDayLen != foodLog.length) {
       index = <DateTime, List<FoodEntry>>{};
@@ -308,8 +334,10 @@ mixin NutritionState on FitCore, ToolsState, StatsState {
       _foodByDay = index;
       _foodByDayLen = foodLog.length;
     }
-    return [...?index[_dayKey(day)]];
+    return index;
   }
+
+  List<FoodEntry> entriesOn(DateTime day) => [...?_foodIndex[_dayKey(day)]];
 
   Macros totalOn(DateTime day) => entriesOn(day).fold(Macros.zero, (s, e) => s + e.total);
 
@@ -341,18 +369,26 @@ mixin NutritionState on FitCore, ToolsState, StatsState {
     return ml;
   }
 
-  int sipsOn(DateTime day) {
+  Map<DateTime, List<WaterSip>> get _waterIndex {
+    _freshen();
     var index = _waterByDay;
     if (index == null || _waterByDayLen != waterLog.length) {
-      index = <DateTime, int>{};
+      index = <DateTime, List<WaterSip>>{};
       for (final w in waterLog) {
-        final k = _dayKey(w.at);
-        index[k] = (index[k] ?? 0) + w.ml;
+        index.putIfAbsent(_dayKey(w.at), () => []).add(w);
       }
       _waterByDay = index;
       _waterByDayLen = waterLog.length;
     }
-    return index[_dayKey(day)] ?? 0;
+    return index;
+  }
+
+  int sipsOn(DateTime day) {
+    var ml = 0;
+    for (final w in _waterIndex[_dayKey(day)] ?? const <WaterSip>[]) {
+      ml += w.ml;
+    }
+    return ml;
   }
 
   Set<String> takenOn(DateTime day) => supplementsTaken[_dk(day)] ?? const {};
@@ -391,7 +427,7 @@ mixin NutritionState on FitCore, ToolsState, StatsState {
       trackers.remove(t);
     }
     if (t == Tracker.fasting) _syncFast();
-    _persist();
+    _persistFood();
     notifyListeners();
   }
 
@@ -449,7 +485,7 @@ mixin NutritionState on FitCore, ToolsState, StatsState {
     if (clean.isEmpty) return null;
     final slot = MealSlot(Meal(_newId('m')), name: clean);
     mealSlots.add(slot);
-    _persist();
+    _persistFood();
     notifyListeners();
     return slot;
   }
@@ -458,7 +494,7 @@ mixin NutritionState on FitCore, ToolsState, StatsState {
     final i = mealSlots.indexWhere((s) => s.meal == m);
     if (i < 0) return;
     mealSlots[i] = mealSlots[i].copyWith(name: name.trim());
-    _persist();
+    _persistFood();
     notifyListeners();
   }
 
@@ -468,7 +504,7 @@ mixin NutritionState on FitCore, ToolsState, StatsState {
     if (i < 0 || j < 0 || j >= mealSlots.length) return;
     final slot = mealSlots.removeAt(i);
     mealSlots.insert(j, slot);
-    _persist();
+    _persistFood();
     notifyListeners();
   }
 
@@ -487,7 +523,7 @@ mixin NutritionState on FitCore, ToolsState, StatsState {
       if (!p.items.any((e) => e.meal == m)) continue;
       mealPlans[k] = p.copyWith(items: [for (final e in p.items) e.meal == m ? e.copyWith(meal: into) : e]);
     }
-    _persist();
+    _persistFood();
     notifyListeners();
     return true;
   }
@@ -509,7 +545,7 @@ mixin NutritionState on FitCore, ToolsState, StatsState {
   FoodEntry logFood(FoodItem food, {double servings = 1, Meal? meal, bool cooked = false}) {
     final e = entryFor(food, servings: servings, meal: meal, cooked: cooked);
     foodLog.add(e);
-    _persist();
+    _persistFood();
     notifyListeners();
     return e;
   }
@@ -554,7 +590,7 @@ mixin NutritionState on FitCore, ToolsState, StatsState {
       per: macros,
     );
     foodLog.add(e);
-    _persist();
+    _persistFood();
     notifyListeners();
     return e;
   }
@@ -575,7 +611,7 @@ mixin NutritionState on FitCore, ToolsState, StatsState {
       }
     }
     _foodByDay = null;
-    _persist();
+    _persistFood();
     notifyListeners();
     return food;
   }
@@ -587,7 +623,7 @@ mixin NutritionState on FitCore, ToolsState, StatsState {
     foodLog[i] = old.copyWith(servings: servings != null && servings > 0 ? servings : null, meal: meal);
     _foodByDay = null;
     _batchTake(old.foodId, foodLog[i].totalGrams - old.totalGrams);
-    _persist();
+    _persistFood();
     notifyListeners();
   }
 
@@ -599,7 +635,7 @@ mixin NutritionState on FitCore, ToolsState, StatsState {
     if (_dayKey(at) == _dayKey(old)) return;
     foodLog[i] = foodLog[i].copyWith(at: at);
     _foodByDay = null;
-    _persist();
+    _persistFood();
     notifyListeners();
   }
 
@@ -608,7 +644,7 @@ mixin NutritionState on FitCore, ToolsState, StatsState {
     if (i < 0 || per.isEmpty) return;
     foodLog[i] = foodLog[i].copyWith(name: name.trim().isEmpty ? null : name.trim(), per: per);
     _foodByDay = null;
-    _persist();
+    _persistFood();
     notifyListeners();
   }
 
@@ -624,7 +660,7 @@ mixin NutritionState on FitCore, ToolsState, StatsState {
     if (i < 0) return null;
     final gone = foodLog.removeAt(i);
     _batchTake(gone.foodId, -gone.totalGrams);
-    _persist();
+    _persistFood();
     notifyListeners();
     return gone;
   }
@@ -633,7 +669,7 @@ mixin NutritionState on FitCore, ToolsState, StatsState {
     if (foodLog.any((x) => x.id == e.id)) return;
     foodLog.add(e);
     _batchTake(e.foodId, e.totalGrams);
-    _persist();
+    _persistFood();
     notifyListeners();
   }
 
@@ -667,7 +703,7 @@ mixin NutritionState on FitCore, ToolsState, StatsState {
       final next = old.copyWith(name: clean, items: items, cookedGrams: cookedGrams);
       if (next.totalGrams <= 0) return null;
       batches[i] = next.copyWith(leftGrams: (next.totalGrams - eaten).clamp(0, next.totalGrams).toDouble());
-      _persist();
+      _persistFood();
       notifyListeners();
       return batches[i];
     }
@@ -675,7 +711,7 @@ mixin NutritionState on FitCore, ToolsState, StatsState {
     if (draft.totalGrams <= 0) return null;
     final b = draft.copyWith(leftGrams: draft.totalGrams);
     batches.add(b);
-    _persist();
+    _persistFood();
     notifyListeners();
     return b;
   }
@@ -701,7 +737,7 @@ mixin NutritionState on FitCore, ToolsState, StatsState {
     );
     foodLog.add(e);
     _batchTake(b.id, take);
-    _persist();
+    _persistFood();
     notifyListeners();
     return e;
   }
@@ -711,7 +747,7 @@ mixin NutritionState on FitCore, ToolsState, StatsState {
     if (i < 0) return;
     final b = batches[i];
     batches[i] = b.copyWith(leftGrams: grams.clamp(0, b.totalGrams).toDouble());
-    _persist();
+    _persistFood();
     notifyListeners();
   }
 
@@ -719,13 +755,13 @@ mixin NutritionState on FitCore, ToolsState, StatsState {
     final i = batches.indexWhere((b) => b.id == id);
     if (i < 0 || batches[i].portions == portions) return;
     batches[i] = batches[i].copyWith(portions: portions);
-    _persist();
+    _persistFood();
     notifyListeners();
   }
 
   void deleteBatch(String id) {
     batches.removeWhere((b) => b.id == id);
-    _persist();
+    _persistFood();
     notifyListeners();
   }
 
@@ -733,7 +769,7 @@ mixin NutritionState on FitCore, ToolsState, StatsState {
     final amount = ml ?? activeGoals.glassMl;
     if (amount <= 0) return;
     waterLog.add(WaterSip(_stampFor(nutritionDay), amount.clamp(1, 5000)));
-    _persist();
+    _persistFood();
     notifyListeners();
   }
 
@@ -761,22 +797,19 @@ mixin NutritionState on FitCore, ToolsState, StatsState {
       }
     }
     if (n > 0) {
-      _persist();
+      _persistFood();
       notifyListeners();
     }
     return n;
   }
 
-  List<WaterSip> waterSipsOn(DateTime day) {
-    final key = _dayKey(day);
-    return [for (final w in waterLog) if (_dayKey(w.at) == key) w];
-  }
+  List<WaterSip> waterSipsOn(DateTime day) => [...?_waterIndex[_dayKey(day)]];
 
   void removeWaterSip(WaterSip sip) {
     final i = waterLog.indexWhere((w) => identical(w, sip));
     if (i < 0) return;
     waterLog.removeAt(i);
-    _persist();
+    _persistFood();
     notifyListeners();
   }
 
@@ -785,7 +818,7 @@ mixin NutritionState on FitCore, ToolsState, StatsState {
     final i = waterLog.lastIndexWhere((w) => _dayKey(w.at) == key);
     if (i < 0) return false;
     waterLog.removeAt(i);
-    _persist();
+    _persistFood();
     notifyListeners();
     return true;
   }
@@ -811,7 +844,7 @@ mixin NutritionState on FitCore, ToolsState, StatsState {
 
   void toggleFavoriteFood(String id) {
     if (!favoriteFoods.remove(id)) favoriteFoods.insert(0, id);
-    _persist();
+    _persistFood();
     notifyListeners();
   }
 
@@ -835,7 +868,7 @@ mixin NutritionState on FitCore, ToolsState, StatsState {
     final i = recipes.indexWhere((r) => r.id == id);
     if (i < 0 || items.isEmpty) return;
     recipes[i] = recipes[i].copyWith(items: items);
-    _persist();
+    _persistFood();
     notifyListeners();
   }
 
@@ -877,7 +910,7 @@ mixin NutritionState on FitCore, ToolsState, StatsState {
     }
     final g = FoodGroup(_newId('g'), clean.length > 30 ? clean.substring(0, 30) : clean);
     foodGroups.add(g);
-    _persist();
+    _persistFood();
     notifyListeners();
     return g.id;
   }
@@ -887,7 +920,7 @@ mixin NutritionState on FitCore, ToolsState, StatsState {
     final clean = name.trim();
     if (g == null || clean.isEmpty) return;
     g.name = clean.length > 30 ? clean.substring(0, 30) : clean;
-    _persist();
+    _persistFood();
     notifyListeners();
   }
 
@@ -897,7 +930,7 @@ mixin NutritionState on FitCore, ToolsState, StatsState {
       if (foods[i].group == id) foods[i] = foods[i].copyWith(group: '');
     }
     _dropCaches();
-    _persist();
+    _persistFood();
     notifyListeners();
   }
 
@@ -928,7 +961,7 @@ mixin NutritionState on FitCore, ToolsState, StatsState {
       photo: photo,
     );
     recipes.add(r);
-    _persist();
+    _persistFood();
     notifyListeners();
     return r;
   }
@@ -940,7 +973,7 @@ mixin NutritionState on FitCore, ToolsState, StatsState {
     if (old == photo) return;
     if (old.isNotEmpty && !isAssetPhoto(old)) MediaStore.delete(old);
     recipes[i] = recipes[i].copyWith(photo: photo);
-    _persist();
+    _persistFood();
     notifyListeners();
   }
 
@@ -948,7 +981,7 @@ mixin NutritionState on FitCore, ToolsState, StatsState {
     final i = recipes.indexWhere((r) => r.id == id);
     if (i < 0 || name.trim().isEmpty) return;
     recipes[i] = recipes[i].copyWith(name: name.trim());
-    _persist();
+    _persistFood();
     notifyListeners();
   }
 
@@ -961,7 +994,7 @@ mixin NutritionState on FitCore, ToolsState, StatsState {
   void setRecipeArchived(String id, bool on) {
     if (on ? !archivedRecipes.add(id) : !archivedRecipes.remove(id)) return;
     if (archivedRecipes.isEmpty) showArchivedRecipes = false;
-    _persist();
+    _persistFood();
     notifyListeners();
   }
 
@@ -985,7 +1018,7 @@ mixin NutritionState on FitCore, ToolsState, StatsState {
     }
     if (archivedFoods.isEmpty) showArchivedFoods = false;
     _dropCaches();
-    _persist();
+    _persistFood();
     notifyListeners();
     return at;
   }
@@ -1001,7 +1034,7 @@ mixin NutritionState on FitCore, ToolsState, StatsState {
       }
     }
     if (archivedPlans.isEmpty) showArchivedPlans = false;
-    _persist();
+    _persistFood();
     notifyListeners();
     return on ? days : const [];
   }
@@ -1010,7 +1043,7 @@ mixin NutritionState on FitCore, ToolsState, StatsState {
     if (on ? !archivedSupps.add(id) : !archivedSupps.remove(id)) return;
     if (archivedSupps.isEmpty) showArchivedSupps = false;
     syncSupplementReminder();
-    _persist();
+    _persistFood();
     notifyListeners();
   }
 
@@ -1040,7 +1073,7 @@ mixin NutritionState on FitCore, ToolsState, StatsState {
       if (r.id == id && r.photo.isNotEmpty && !isAssetPhoto(r.photo)) MediaStore.delete(r.photo);
     }
     recipes.removeWhere((r) => r.id == id);
-    _persist();
+    _persistFood();
     notifyListeners();
   }
 
@@ -1054,7 +1087,7 @@ mixin NutritionState on FitCore, ToolsState, StatsState {
     for (final e in added) {
       _batchTake(e.foodId, e.totalGrams);
     }
-    _persist();
+    _persistFood();
     notifyListeners();
     return added;
   }
@@ -1079,7 +1112,7 @@ mixin NutritionState on FitCore, ToolsState, StatsState {
       items: fromDay ? [for (final e in entriesOn(nutritionDay)) e.copyWith(id: _newId('pe'), at: at)] : const [],
     );
     mealPlans.add(plan);
-    _persist();
+    _persistFood();
     notifyListeners();
     return plan;
   }
@@ -1112,7 +1145,7 @@ mixin NutritionState on FitCore, ToolsState, StatsState {
     for (final d in days) {
       if (d >= 1 && d <= 7) mealWeek[d] = saved.id;
     }
-    _persist();
+    _persistFood();
     notifyListeners();
     return saved;
   }
@@ -1132,7 +1165,7 @@ mixin NutritionState on FitCore, ToolsState, StatsState {
     final i = mealPlans.indexWhere((p) => p.id == plan.id);
     if (i < 0) return;
     mealPlans[i] = plan;
-    _persist();
+    _persistFood();
     notifyListeners();
   }
 
@@ -1166,7 +1199,7 @@ mixin NutritionState on FitCore, ToolsState, StatsState {
       items: [for (final e in p.items) e.copyWith(id: _newId('pe'))],
     );
     mealPlans.add(copy);
-    _persist();
+    _persistFood();
     notifyListeners();
     return copy;
   }
@@ -1175,7 +1208,7 @@ mixin NutritionState on FitCore, ToolsState, StatsState {
     mealPlans.removeWhere((p) => p.id == id);
     archivedPlans.remove(id);
     mealWeek.removeWhere((_, v) => v == id);
-    _persist();
+    _persistFood();
     notifyListeners();
   }
 
@@ -1185,7 +1218,7 @@ mixin NutritionState on FitCore, ToolsState, StatsState {
     } else {
       mealWeek[weekday] = id;
     }
-    _persist();
+    _persistFood();
     notifyListeners();
   }
 
@@ -1204,7 +1237,7 @@ mixin NutritionState on FitCore, ToolsState, StatsState {
     if (j < 0 || j >= mealPlans.length) return;
     final p = mealPlans.removeAt(i);
     mealPlans.insert(j, p);
-    _persist();
+    _persistFood();
     notifyListeners();
   }
 
@@ -1290,7 +1323,7 @@ mixin NutritionState on FitCore, ToolsState, StatsState {
       count++;
     }
     if (count > 0) {
-      _persist();
+      _persistFood();
       notifyListeners();
     }
     return count;
@@ -1331,7 +1364,7 @@ mixin NutritionState on FitCore, ToolsState, StatsState {
       foodLog.removeWhere((x) => x.id == e.id);
       _batchTake(e.foodId, -e.totalGrams);
     }
-    _persist();
+    _persistFood();
     notifyListeners();
     return gone;
   }
@@ -1342,7 +1375,7 @@ mixin NutritionState on FitCore, ToolsState, StatsState {
       foodLog.add(e);
       _batchTake(e.foodId, e.totalGrams);
     }
-    _persist();
+    _persistFood();
     notifyListeners();
   }
 
@@ -1360,7 +1393,7 @@ mixin NutritionState on FitCore, ToolsState, StatsState {
     }
     if (moved.isEmpty) return moved;
     _foodByDay = null;
-    _persist();
+    _persistFood();
     notifyListeners();
     return moved;
   }
@@ -1447,7 +1480,7 @@ mixin NutritionState on FitCore, ToolsState, StatsState {
           cat: () => cat,
           water: water.clamp(0, 5000),
           group: groupId);
-      _persist();
+      _persistFood();
       notifyListeners();
       return foods[i];
     }
@@ -1465,7 +1498,7 @@ mixin NutritionState on FitCore, ToolsState, StatsState {
       group: groupId,
     );
     foods.add(food);
-    _persist();
+    _persistFood();
     notifyListeners();
     return food;
   }
@@ -1475,7 +1508,7 @@ mixin NutritionState on FitCore, ToolsState, StatsState {
   void setShakeFood(String id) {
     shakeFoodId = foodById(id) == null ? '' : id;
     if (shakeFoodId.isNotEmpty && !shakeFoods.contains(id)) shakeFoods.add(id);
-    _persist();
+    _persistFood();
     notifyListeners();
   }
 
@@ -1495,7 +1528,7 @@ mixin NutritionState on FitCore, ToolsState, StatsState {
         shakeFoodId = rest.isEmpty ? '' : rest.first.id;
       }
     }
-    _persist();
+    _persistFood();
     notifyListeners();
   }
 
@@ -1508,7 +1541,7 @@ mixin NutritionState on FitCore, ToolsState, StatsState {
     archivedFoods.remove(id);
     final gone = foods.removeAt(i);
     if (gone.photo.isNotEmpty && !isAssetPhoto(gone.photo)) MediaStore.delete(gone.photo);
-    _persist();
+    _persistFood();
     notifyListeners();
   }
 
@@ -1543,7 +1576,7 @@ mixin NutritionState on FitCore, ToolsState, StatsState {
     );
     supplements.add(s);
     syncSupplementReminder();
-    _persist();
+    _persistFood();
     notifyListeners();
     return s;
   }
@@ -1596,7 +1629,7 @@ mixin NutritionState on FitCore, ToolsState, StatsState {
     if (old.photo.isNotEmpty && old.photo != next.photo && !isAssetPhoto(old.photo)) MediaStore.delete(old.photo);
     supplements[i] = next;
     syncSupplementReminder();
-    _persist();
+    _persistFood();
     notifyListeners();
   }
 
@@ -1741,7 +1774,7 @@ mixin NutritionState on FitCore, ToolsState, StatsState {
     }
     supplementsTaken.removeWhere((_, v) => v.isEmpty);
     syncSupplementReminder();
-    _persist();
+    _persistFood();
     notifyListeners();
   }
 
@@ -1755,7 +1788,7 @@ mixin NutritionState on FitCore, ToolsState, StatsState {
     }
     hcFood = on;
     _hcFoodSent = on ? {} : null;
-    _persist();
+    _persistFood();
     notifyListeners();
     return true;
   }
@@ -1850,7 +1883,7 @@ mixin NutritionState on FitCore, ToolsState, StatsState {
     supplements
       ..clear()
       ..addAll(next);
-    _persist();
+    _persistFood();
     notifyListeners();
   }
 
@@ -1902,7 +1935,7 @@ mixin NutritionState on FitCore, ToolsState, StatsState {
     }
     supplementsTaken.removeWhere((_, v) => v.isEmpty);
     if (added.isEmpty) return const [];
-    _persist();
+    _persistFood();
     notifyListeners();
     return added;
   }
@@ -1912,7 +1945,7 @@ mixin NutritionState on FitCore, ToolsState, StatsState {
       supplementsTaken[key]?.remove(id);
     }
     supplementsTaken.removeWhere((_, v) => v.isEmpty);
-    _persist();
+    _persistFood();
     notifyListeners();
   }
 
@@ -1941,7 +1974,7 @@ mixin NutritionState on FitCore, ToolsState, StatsState {
     final i = supplements.indexWhere((s) => s.id == id);
     if (i >= 0) _spendSupp(i, key, marked);
     syncSupplementReminder();
-    _persist();
+    _persistFood();
     notifyListeners();
   }
 
@@ -1958,14 +1991,14 @@ mixin NutritionState on FitCore, ToolsState, StatsState {
     if (taken.isEmpty) supplementsTaken.remove(key);
     if (!changed) return;
     syncSupplementReminder();
-    _persist();
+    _persistFood();
     notifyListeners();
   }
 
   void setSupplementReminder(int? minuteOfDay) {
     supplementReminderMin = minuteOfDay?.clamp(0, 24 * 60 - 1);
     syncSupplementReminder();
-    _persist();
+    _persistFood();
     notifyListeners();
   }
 
@@ -2059,7 +2092,7 @@ mixin NutritionState on FitCore, ToolsState, StatsState {
     nutritionBeta = on;
     syncSupplementReminder();
     _syncFast();
-    _persist();
+    _persistFood();
     notifyListeners();
   }
 
@@ -2117,7 +2150,7 @@ mixin NutritionState on FitCore, ToolsState, StatsState {
     if (start.isBefore(floor)) start = floor;
     fastStart = start;
     _syncFast();
-    _persist();
+    _persistFood();
     notifyListeners();
   }
 
@@ -2137,7 +2170,7 @@ mixin NutritionState on FitCore, ToolsState, StatsState {
     }
     fastStart = null;
     _syncFast();
-    _persist();
+    _persistFood();
     notifyListeners();
     return saved;
   }
@@ -2166,7 +2199,7 @@ mixin NutritionState on FitCore, ToolsState, StatsState {
     if (replacing != null && !fasts.remove(replacing)) return null;
     final r = FastRecord(start, end, replacing?.goalHours ?? fastGoalHours);
     _keepFast(r);
-    _persist();
+    _persistFood();
     notifyListeners();
     return r;
   }
@@ -2175,20 +2208,20 @@ mixin NutritionState on FitCore, ToolsState, StatsState {
     if (fastStart == null) return;
     fastStart = null;
     _syncFast();
-    _persist();
+    _persistFood();
     notifyListeners();
   }
 
   void removeFast(FastRecord r) {
     if (!fasts.remove(r)) return;
-    _persist();
+    _persistFood();
     notifyListeners();
   }
 
   void restoreFast(FastRecord r) {
     if (fasts.contains(r)) return;
     _keepFast(r);
-    _persist();
+    _persistFood();
     notifyListeners();
   }
 
@@ -2197,7 +2230,7 @@ mixin NutritionState on FitCore, ToolsState, StatsState {
     if (h == fastGoalHours) return;
     fastGoalHours = h;
     _syncFast();
-    _persist();
+    _persistFood();
     notifyListeners();
   }
 
@@ -2215,21 +2248,21 @@ mixin NutritionState on FitCore, ToolsState, StatsState {
       fastStart = null;
       _syncFast();
     }
-    _persist();
+    _persistFood();
     notifyListeners();
   }
 
   void setRamadanTimes({int? suhoor, int? iftar}) {
     if (suhoor != null) suhoorMinute = suhoor.clamp(0, 24 * 60 - 1);
     if (iftar != null) iftarMinute = iftar.clamp(0, 24 * 60 - 1);
-    _persist();
+    _persistFood();
     notifyListeners();
   }
 
   void restartRamadan() {
     ramadanFrom = todayDate();
     ramadanSkipped.clear();
-    _persist();
+    _persistFood();
     notifyListeners();
   }
 
@@ -2240,7 +2273,7 @@ mixin NutritionState on FitCore, ToolsState, StatsState {
   void toggleRamadanSkip(DateTime day) {
     final key = _dayKey(day);
     if (!ramadanSkipped.remove(key)) ramadanSkipped.add(key);
-    _persist();
+    _persistFood();
     notifyListeners();
   }
 
@@ -2308,6 +2341,7 @@ mixin NutritionState on FitCore, ToolsState, StatsState {
         if (addBurned) 'burned': true,
         if (!nutritionBeta) 'betaOff': true,
         if (useKj) 'kj': true,
+        if (goalsPercent) 'gPct': true,
         if (!vesselMotion) 'still': true,
         if (hcFood) 'hcFood': true,
         if (weightGoalKg > 0) 'wGoal': weightGoalKg,
@@ -2388,6 +2422,7 @@ mixin NutritionState on FitCore, ToolsState, StatsState {
     addBurned = j?['burned'] as bool? ?? false;
     nutritionBeta = !(j?['betaOff'] as bool? ?? false);
     useKj = j?['kj'] as bool? ?? false;
+    goalsPercent = j?['gPct'] as bool? ?? false;
     vesselMotion = !(j?['still'] as bool? ?? false);
     hcFood = j?['hcFood'] == true;
     final soon = DateTime.now().add(const Duration(minutes: 5));

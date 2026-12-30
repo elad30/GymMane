@@ -1,6 +1,7 @@
-import 'package:flutter/gestures.dart';
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import '../widgets/race_sheet.dart';
+import '../widgets/watts_chip.dart';
 import '../widgets/body_map.dart';
 import 'package:flutter/services.dart';
 import 'package:phosphoricons_flutter/phosphoricons_flutter.dart';
@@ -56,21 +57,88 @@ void _toggleClock(String exId) {
   _clocks.value = open;
 }
 
+class _FloorClip extends CustomClipper<Rect> {
+  const _FloorClip();
+
+  @override
+  Rect getClip(Size size) => Rect.fromLTRB(-size.width, -size.height, size.width * 2, size.height);
+
+  @override
+  bool shouldReclip(_FloorClip old) => false;
+}
+
 class SessionScreen extends StatelessWidget {
   const SessionScreen({super.key});
 
   @override
   Widget build(BuildContext context) {
     final gc = context.gc;
+    if (fit.session == null && !fit.isSessionComplete) return const SizedBox.shrink();
     if (fit.listLayout && !fit.isSessionComplete && fit.session != null) return _listScreen(context, gc);
-    return SafeArea(
+    final dock = !fit.isSessionComplete && fit.session != null;
+    final page = SafeArea(
       bottom: false,
       child: SingleChildScrollView(
         clipBehavior: Clip.none,
-        padding: const EdgeInsets.fromLTRB(20, 12, 20, 32),
+        padding: EdgeInsets.fromLTRB(20, 12, 20, dock ? _dockHeight + 36 : 32),
         child: fit.isSessionComplete ? _complete(context, gc) : _active(context, gc),
       ),
     );
+    if (!dock) return page;
+    return Stack(children: [
+      Positioned.fill(
+        child: ClipRect(
+          clipper: const _FloorClip(),
+          child: ShaderMask(
+          blendMode: BlendMode.dstIn,
+          shaderCallback: (rect) {
+            final h = math.max(rect.height, 1.0);
+            return LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: const [Colors.white, Colors.transparent],
+              stops: [
+                (1 - (_dockHeight + 36) / h).clamp(0.0, 1.0),
+                (1 - _dockHeight / h).clamp(0.0, 1.0),
+              ],
+            ).createShader(rect);
+          },
+          child: page,
+          ),
+        ),
+      ),
+      Positioned(
+        left: 0,
+        right: 0,
+        bottom: 0,
+        height: _dockHeight,
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: () {},
+          excludeFromSemantics: true,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 0, 20, 14),
+            child: _actionDock(gc),
+          ),
+        ),
+      ),
+    ]);
+  }
+
+  static const _dockHeight = 66.0;
+
+  Widget _actionDock(GymColors gc) {
+    final s = fit.session!;
+    final exIdx = s.currentIndex;
+    final locked = fit.sessionLocked && !s.manual;
+    return Row(children: [
+      _circleBtn(gc, Ic.chevronLeft, fit.prevExercise, enabled: !locked && exIdx > 0),
+      const SizedBox(width: 10),
+      Expanded(child: _mainAction(gc, fit.currentExercise, exIdx, s.exercises.length, locked)),
+      const SizedBox(width: 10),
+      _circleBtn(gc, Ic.chevronRightBold, fit.nextExercise,
+          enabled: !locked && exIdx < s.exercises.length - 1),
+    ]);
   }
 
   Widget _deloadNote(GymColors gc) {
@@ -245,15 +313,6 @@ class SessionScreen extends StatelessWidget {
           ],
           ),
         ),
-        const SizedBox(height: 16),
-        Row(children: [
-          _circleBtn(gc, Ic.chevronLeft, fit.prevExercise, enabled: !locked && exIdx > 0),
-          const SizedBox(width: 10),
-          Expanded(child: _mainAction(gc, ex, exIdx, s.exercises.length, locked)),
-          const SizedBox(width: 10),
-          _circleBtn(gc, Ic.chevronRightBold, fit.nextExercise,
-              enabled: !locked && exIdx < s.exercises.length - 1),
-        ]),
         const SizedBox(height: 10),
         _guard(
           locked,
@@ -1785,7 +1844,7 @@ class SessionScreen extends StatelessWidget {
               child: GestureDetector(
                 behavior: HitTestBehavior.opaque,
                 onTap: locked ? null : () => _kindSheet(ctx, exIdx, j, st.kind),
-                child: _NumberHandle(
+                child: HoldHandle(
                   index: j,
                   enabled: !locked,
                   child: _setBadge(gc, exIdx, j, st),
@@ -1853,6 +1912,13 @@ class SessionScreen extends StatelessWidget {
           ),
         ),
       ]),
+        if (fit.takesWatts(fit.session!.exercises[exIdx].id))
+          WattsChip(
+            watts: st.watts,
+            usual: fit.lastSetsFor(fit.session!.exercises[exIdx].id).map((x) => x.watts).nonNulls.lastOrNull,
+            locked: locked,
+            onSave: (w) => fit.setSessionWatts(exIdx, j, w),
+          ),
         if (goal != null)
           _goalRow(gc, goal,
               list: list, sided: fit.sidedRepsIn(fit.session!.exercises[exIdx]), repsOnly: repsOnly, effort: effort),
@@ -2635,6 +2701,7 @@ class SessionScreen extends StatelessWidget {
               gc.brass,
               '${named(e.ex, e.slot)} · ${e.detail} ${t.statSets.toLowerCase()}'
             ),
+          'kinds' => (PhosphorIconsBold.tag, gc.brass, '${named(e.ex, e.slot)} · ${e.detail}'),
           'reps' => (
               PhosphorIconsBold.repeat,
               gc.brass,
@@ -3210,6 +3277,10 @@ void showSwapExerciseSheet(BuildContext context, int exIdx) {
                       padding: const EdgeInsets.fromLTRB(20, 12, 20, 18),
                       shrinkWrap: true,
                       children: [
+                        if (q.isEmpty) ...[
+                          _hideRow(gc, from.id, () => setSheet(() {})),
+                          const SizedBox(height: 16),
+                        ],
                         if (alts.isNotEmpty) ...[
                           label(t.altsTitle),
                           for (final ex in alts) _swapRow(sheetCtx, gc, ex, () => pick(ex)),
@@ -3231,6 +3302,39 @@ void showSwapExerciseSheet(BuildContext context, int exIdx) {
             ),
           );
         },
+      ),
+    ),
+  );
+}
+
+Widget _hideRow(GymColors gc, String id, VoidCallback changed) {
+  final on = fit.isArchived(id);
+  return Semantics(
+    toggled: on,
+    label: t.hideSwap,
+    child: GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: () {
+        HapticFeedback.selectionClick();
+        fit.toggleArchived(id);
+        changed();
+      },
+      child: Container(
+        padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+        decoration: BoxDecoration(color: gc.bgRaised2, borderRadius: BorderRadius.circular(16)),
+        child: Row(children: [
+          Icon(PhosphorIconsRegular.eyeSlash, size: 18, color: on ? gc.accent : gc.textSecondary),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(t.hideSwap, style: AppTheme.f(13.5, weight: FontWeight.w600, color: gc.text, height: 1.25)),
+              const SizedBox(height: 2),
+              Text(t.hideSwapHint, style: AppTheme.f(11.5, weight: FontWeight.w500, color: gc.textSecondary, height: 1.3)),
+            ]),
+          ),
+          const SizedBox(width: 10),
+          TinySwitch(on: on),
+        ]),
       ),
     ),
   );
@@ -3264,7 +3368,7 @@ Widget _swapRow(BuildContext sheetCtx, GymColors gc, Exercise ex, VoidCallback o
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(exerciseName(ex),
-                      maxLines: 1,
+                      maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                       style: AppTheme.f(13.5, weight: FontWeight.w600, color: gc.text)),
                   const SizedBox(height: 2),
@@ -3335,16 +3439,6 @@ Widget _addRow(BuildContext sheetCtx, GymColors gc, Exercise ex) {
       ),
     ),
   );
-}
-
-class _NumberHandle extends ReorderableDelayedDragStartListener {
-  const _NumberHandle({required super.index, required super.enabled, required super.child});
-
-  @override
-  MultiDragGestureRecognizer createRecognizer() => DelayedMultiDragGestureRecognizer(
-        delay: const Duration(milliseconds: 280),
-        debugOwner: this,
-      );
 }
 
 class _ExerciseStage extends StatefulWidget {

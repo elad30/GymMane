@@ -15,6 +15,7 @@ import '../widgets/dialogs.dart';
 import '../widgets/entrance.dart';
 import '../widgets/glass.dart';
 import '../widgets/liquid_notch.dart';
+import '../widgets/plan_muscles.dart';
 import '../widgets/routine_folder.dart';
 import '../widgets/svg_icon.dart';
 import '../widgets/ui_kit.dart';
@@ -68,10 +69,11 @@ class RoutinesScreen extends StatelessWidget {
             child: Padding(
               key: ValueKey(fit.rotation),
               padding: const EdgeInsetsDirectional.only(start: 4),
-              child: Text((fit.rotation ? t.rotationTitle : t.weeklyPlan).toUpperCase(),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: _label(gc)),
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: AlignmentDirectional.centerStart,
+                child: Text((fit.rotation ? t.rotationTitle : t.weeklyPlan).toUpperCase(), maxLines: 1, style: _label(gc)),
+              ),
             ),
           ),
         ),
@@ -130,6 +132,7 @@ class RoutinesScreen extends StatelessWidget {
         ),
       ),
     ];
+    if (fit.planMuscles.isNotEmpty) plan.addAll(const [SizedBox(height: 12), PlanMusclesCard()]);
     final mine = <Widget>[
       Padding(
         padding: const EdgeInsetsDirectional.only(start: 4),

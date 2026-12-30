@@ -35,6 +35,7 @@ import '../widgets/rolling_text.dart';
 import '../widgets/ruler_picker.dart';
 import '../widgets/set_kind.dart';
 import '../widgets/ui_kit.dart';
+import '../widgets/watts_chip.dart';
 import 'session_photos.dart';
 import 'share_sheet.dart';
 import 'sticker_screen.dart';
@@ -604,6 +605,7 @@ class ProgressScreen extends StatelessWidget {
       if (prs.isNotEmpty) _PrCard(prs),
       if (fit.shotCount > 0) _timelineCard(gc),
       if (fit.measures.isNotEmpty) _measuresCard(gc),
+      if (fit.hcWorkouts && fit.hcUnnamed.isNotEmpty) const WatchUnnamedCard(),
       if (fit.healthShown.isNotEmpty) const HealthCard(),
     ];
   }
@@ -2440,13 +2442,15 @@ class _DaySheet extends StatelessWidget {
               Text(t.restDay, style: AppTheme.s(14, color: gc.textSecondary))
             else ...[
               Row(children: [
-                Expanded(child: _stat(gc, t.exercisesCaps, '${s.exercises}')),
-                const SizedBox(width: 10),
-                Expanded(child: _stat(gc, t.setsCaps, '${s.sets}')),
-                const SizedBox(width: 10),
-                Expanded(child: _stat(gc, t.volume, fit.volumeLabel(s.volume))),
-                if (s.durationSec > 0 || fit.sessionsOn(date).length == 1) ...[
+                if (s.exercises > 0) ...[
+                  Expanded(child: _stat(gc, t.exercisesCaps, '${s.exercises}')),
                   const SizedBox(width: 10),
+                  Expanded(child: _stat(gc, t.setsCaps, '${s.sets}')),
+                  const SizedBox(width: 10),
+                  Expanded(child: _stat(gc, t.volume, fit.volumeLabel(s.volume))),
+                ],
+                if (s.durationSec > 0 || fit.sessionsOn(date).length == 1) ...[
+                  if (s.exercises > 0) const SizedBox(width: 10),
                   Expanded(
                     child: _stat(
                       gc,
@@ -2459,8 +2463,10 @@ class _DaySheet extends StatelessWidget {
                 ],
               ]),
               const SizedBox(height: 16),
-              Text(t.dayTapHint, style: AppTheme.s(11.5, color: gc.textTertiary)),
-              const SizedBox(height: 10),
+              if (s.exercises > 0) ...[
+                Text(t.dayTapHint, style: AppTheme.s(11.5, color: gc.textTertiary)),
+                const SizedBox(height: 10),
+              ],
               for (final logged in fit.sessionsOn(date)) ...[
                 _sessionHeader(context, gc, logged),
                 for (final ex in [...logged.exercises]) _loggedRow(context, gc, logged, ex),
@@ -2574,10 +2580,10 @@ class _DaySheet extends StatelessWidget {
           SheetTitle(fit.sessionTitle(s) ?? t.longDate(s.dayKey)),
           const SizedBox(height: 14),
           OptionGroup([
-            if (!fit.isSessionActive)
+            if (!fit.isSessionActive && !s.bare)
               OptionItem(t.continueWorkout,
                   icon: PhosphorIconsRegular.play, onTap: () => go(sheet, () => _confirmResume(context, s))),
-            OptionItem(t.stickerOpen,
+            if (!s.bare) OptionItem(t.stickerOpen,
                 icon: PhosphorIconsRegular.imageSquare,
                 onTap: () => go(sheet, () => showStickerEditor(context, s, prs: fit.recordsIn(s)))),
             OptionItem(t.copyWorkout, icon: PhosphorIconsRegular.copy, onTap: () {
@@ -2588,9 +2594,9 @@ class _DaySheet extends StatelessWidget {
             }),
             OptionItem(t.editDuration,
                 icon: PhosphorIconsRegular.timer, onTap: () => go(sheet, () => _editDuration(context, s))),
-            OptionItem(t.historyAsRoutine,
+            if (!s.bare) OptionItem(t.historyAsRoutine,
                 icon: PhosphorIconsRegular.listPlus, onTap: () => go(sheet, () => _routineFrom(context, s))),
-            OptionItem(fit.allWarmup(s) ? t.historyUnmarkWarmup : t.historyAllWarmup,
+            if (!s.bare) OptionItem(fit.allWarmup(s) ? t.historyUnmarkWarmup : t.historyAllWarmup,
                 icon: PhosphorIconsRegular.thermometerSimple,
                 onTap: () => go(sheet, () => fit.setAllWarmup(s, !fit.allWarmup(s)))),
             OptionItem(t.deleteWorkout,
@@ -2668,7 +2674,7 @@ class _DaySheet extends StatelessWidget {
 
   Widget _sessionMeta(GymColors gc, LoggedSession s) {
     final parts = [
-      t.setCount(s.shownSetCount),
+      if (!s.bare) t.setCount(s.shownSetCount),
       if (s.volume > 0) fit.volumeLabel(s.volume),
       if (s.durationSec > 0) '${(s.durationSec / 60).round()} min',
     ];
@@ -3116,7 +3122,8 @@ Widget _editSetRow(BuildContext context, GymColors gc, LoggedSession s, LoggedEx
   return Container(
     padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
     decoration: BoxDecoration(color: gc.bgRaised2, borderRadius: BorderRadius.circular(14)),
-    child: Row(
+    child: Column(mainAxisSize: MainAxisSize.min, children: [
+    Row(
       children: [
         Builder(
           builder: (ctx) => GestureDetector(
@@ -3207,6 +3214,8 @@ Widget _editSetRow(BuildContext context, GymColors gc, LoggedSession s, LoggedEx
         ),
       ],
     ),
+    if (fit.takesWatts(e.id)) WattsChip(watts: set.watts, onSave: (w) => fit.setLoggedWatts(e, i, w)),
+    ]),
   );
 }
 

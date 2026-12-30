@@ -27,6 +27,7 @@ mixin SettingsState on FitCore, ToolsState, LibraryState {
   int restSeconds = 90;
   int miniRestSeconds = 20;
   int changeRestSeconds = 0;
+  int warmupRestSeconds = 0;
   int sideRestSeconds = 0;
   String? alarmSound;
   String? alarmSoundName;
@@ -407,6 +408,12 @@ mixin SettingsState on FitCore, ToolsState, LibraryState {
     notifyListeners();
   }
 
+  void setWarmupRest(int v) {
+    warmupRestSeconds = v <= 0 ? 0 : v.clamp(5, 300);
+    _persist();
+    notifyListeners();
+  }
+
   void setChangeRest(int v) {
     changeRestSeconds = v <= 0 ? 0 : v.clamp(15, 900);
     _persist();
@@ -450,6 +457,15 @@ mixin SettingsState on FitCore, ToolsState, LibraryState {
     _persist();
     notifyListeners();
   }
+
+  String setKindName(SetKind kind) => switch (kind) {
+        SetKind.warmup => t.setTypeWarmup,
+        SetKind.drop => t.setTypeDrop,
+        SetKind.failure => t.setTypeFailure,
+        SetKind.restPause => t.setTypeRestPause,
+        SetKind.cluster => t.setTypeCluster,
+        SetKind.normal => t.setTypeNormal,
+      };
 
   bool warmsUp(String exerciseId) => autoWarmup.contains(exerciseId);
 

@@ -253,6 +253,9 @@ class AppLocalizationsEs extends AppLocalizations {
   String get gymPassShowHint => 'Acércalo al lector. El brillo sube solo.';
 
   @override
+  String get gymPassMoveHint => 'Arrástralo arriba o abajo si hace falta.';
+
+  @override
   String get gymPassDeleted => 'Pase borrado';
 
   @override
@@ -1838,7 +1841,7 @@ class AppLocalizationsEs extends AppLocalizations {
   String get exercisesInsideWhy => 'Cada uno con su animación y sus instrucciones paso a paso.';
 
   @override
-  String get calculatorsInside => '10 calculadoras';
+  String get calculatorsInside => '12 calculadoras';
 
   @override
   String get calculatorsInsideWhy =>
@@ -6415,7 +6418,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get healthLinkWorkoutsHint =>
-      'Carreras, bici, natación y deportes de los últimos 30 días. Nunca duplica uno que hayas apuntado aquí.';
+      'Fuerza, carreras, bici, natación y deportes de los últimos 30 días. Nunca duplica uno que hayas apuntado aquí.';
 
   @override
   String get healthLinkWeight => 'Pesajes de otras apps';
@@ -10688,4 +10691,223 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get widgetHintMonth => 'Los días que has entrenado este mes';
+
+  @override
+  String get addTodayMiniWidget => 'Hoy, pequeño (1×1)';
+
+  @override
+  String get widgetHintTodayMini => 'Solo la marca, en un único hueco.';
+
+  @override
+  String get warmupRest => 'Descanso de calentamiento';
+
+  @override
+  String get warmupRestHint => 'Después de cada serie de calentamiento';
+
+  @override
+  String setKindEdit(int count, String sets, String kind) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'series $sets: $kind',
+      one: 'serie $sets: $kind',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get placesGear => 'Mis sitios y su material';
+
+  @override
+  String get placesGearHint => 'Qué hay en tu gimnasio o en casa';
+
+  @override
+  String get hideSwap => 'No proponerme más este ejercicio';
+
+  @override
+  String get hideSwapHint => 'Lo recuperas en Ejercicios › Archivados';
+
+  @override
+  String get equipBike => 'Bici estática';
+
+  @override
+  String get wattsTitle => 'Vatios de media';
+
+  @override
+  String get wattsHint => 'Los que marca la bici al acabar';
+
+  @override
+  String get wattsClear => 'Quitar';
+
+  @override
+  String wattsValue(int n) {
+    return '$n W';
+  }
+
+  @override
+  String placeFixTitle(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n ejercicios de tus rutinas no se pueden hacer aquí',
+      one: '$n ejercicio de tus rutinas no se puede hacer aquí',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get placeFixSee => 'Ver y cambiar';
+
+  @override
+  String get placeFixSheet => 'No se pueden hacer aquí';
+
+  @override
+  String get placeFixHint => 'Cambia solo los que quieras. Nada cambia por su cuenta.';
+
+  @override
+  String placeFixNeeds(String gear) {
+    return 'Necesita: $gear';
+  }
+
+  @override
+  String get placeFixSwap => 'Cambiar';
+
+  @override
+  String get placeFixOther => 'Elegir otro';
+
+  @override
+  String get placeFixNone => 'No hay nada parecido con este material';
+
+  @override
+  String placeFixDone(String routine) {
+    return 'Cambiado en $routine';
+  }
+
+  @override
+  String get placeFixClear => 'Listo: aquí puedes hacer todas tus rutinas';
+
+  @override
+  String placeFixInstead(String name) {
+    return 'En lugar de $name';
+  }
+
+  @override
+  String get planMuscles => 'Músculos de tu semana';
+
+  @override
+  String get planMusclesHint => 'Lo que trabajas si haces todo tu plan de la semana';
+
+  @override
+  String get planMusclesHintRotation => 'Lo que trabajas en una semana normal de tu rotación';
+
+  @override
+  String planMusclesMissing(String names) {
+    return 'Te faltan series de $names';
+  }
+
+  @override
+  String planMusclesAnd(String first, String last) {
+    return '$first y $last';
+  }
+
+  @override
+  String planMusclesMore(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: 'y $n músculos más',
+      one: 'y $n músculo más',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get planMusclesGood => 'Tu semana llega a todos los músculos';
+
+  @override
+  String get planMusclesShort => 'Se quedan cortos';
+
+  @override
+  String get planMusclesFine => 'Van bien';
+
+  @override
+  String get planMusclesNobody => 'Ninguna rutina de tu plan lo trabaja';
+
+  @override
+  String get planMusclesGoals => 'Cambiar mis metas';
+
+  @override
+  String get routeWatch => 'Traer la ruta del reloj';
+
+  @override
+  String get routeWatchHint => 'Android te pide permiso antes';
+
+  @override
+  String get routeFromFile => 'O añadirla desde un archivo';
+
+  @override
+  String get routeWatchNone => 'No se ha añadido la ruta';
+
+  @override
+  String watchUnnamed(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: 'Tu reloj mandó $n entrenos sin decir qué eran',
+      one: 'Tu reloj mandó un entreno sin decir qué era',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get watchUnnamedRope => 'Era comba';
+
+  @override
+  String get watchUnnamedSkip => 'Otra cosa, no lo metas';
+
+  @override
+  String get watchUnnamedHint => 'Lo recordaré para la próxima';
+
+  @override
+  String get watchUnnamedRow => 'Los entrenos sin nombre son comba';
+
+  @override
+  String get watchUnnamedRowHint => 'Cuando tu reloj solo dice «otro entreno»';
+
+  @override
+  String get addStepsWidget => 'Añadir widget de pasos';
+
+  @override
+  String get widgetHintSteps => 'Huellas que se encienden al andar. Hazlo más grande y verás tu semana';
+
+  @override
+  String get stepsWidgetOff => 'Toca para activar';
+
+  @override
+  String get widgetSessionDone => 'Hecho por hoy';
+
+  @override
+  String get widgetSessionRest => 'Toca recuperar';
+
+  @override
+  String get addSessionWidget => 'Tu entreno de hoy';
+
+  @override
+  String get widgetHintSession => 'Lo que toca hoy y un botón para empezar';
+
+  @override
+  String get nutritionCalendarTitle => 'Tu calendario';
+
+  @override
+  String get nutritionCalendarHint => 'Toca un día para ver lo que comiste.';
+
+  @override
+  String get goalsInGrams => 'Gramos';
+
+  @override
+  String get goalsInPercent => 'Porcentaje';
+
+  @override
+  String get goalsPercentHint =>
+      'Reparte tus calorías: al subir uno, los otros dos bajan solos. Los gramos salen de ahí.';
 }

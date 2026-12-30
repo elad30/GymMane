@@ -89,7 +89,14 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver, Single
     'tools-detail',
     'health',
     'nutrition',
+    'recovery',
+    'routes',
+    'routine-edit',
   };
+
+  static const _toTheEdge = {'history', 'awards', 'moments', 'workout', 'passes'};
+
+  static bool _reachesEdge(String route) => _toTheEdge.contains(route) || route.startsWith('preferences');
 
   static const _pillSpace = 68.0;
   static const _firstAwardWait = Duration(milliseconds: 4000);
@@ -154,6 +161,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver, Single
   }
 
   void _openFromWidget(String route) {
+    if (mounted && !fit.isSessionActive) Navigator.of(context).popUntil((r) => r.isFirst);
     if (route == 'nfc/today' || route == 'today') {
       if (mounted) openTodayFromTag(context, tag: route != 'today');
       return;
@@ -169,7 +177,9 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver, Single
       return;
     }
     if (!mounted || !fit.onboarded || fit.isSessionActive) return;
-    if (route == 'play') {
+    if (route == 'steps') {
+      unawaited(fit.refreshSteps().then((_) => fit.allowLiveSteps()));
+    } else if (route == 'play') {
       playWorkout(context);
     } else if (route == 'nutrition' && fit.route != 'nutrition') {
       fit.goNutrition();
@@ -269,14 +279,24 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver, Single
   }
 
   bool _onScroll(ScrollNotification n) {
-    if (n.depth != 0 || n.metrics.axis != Axis.vertical) return false;
-    final y = n.metrics.pixels;
+    if (n.depth == 0) _collapseAt(n.metrics);
+    return false;
+  }
+
+  bool _onMetrics(ScrollMetricsNotification n) {
+    final route = n.context.findAncestorWidgetOfExactType<_DesktopPage>()?.route;
+    if (n.depth == 0 && route == fit.route) _collapseAt(n.metrics);
+    return false;
+  }
+
+  void _collapseAt(ScrollMetrics m) {
+    if (m.axis != Axis.vertical) return;
+    final y = m.pixels;
     final next = y > 44 ? true : (y < 16 ? false : _collapsed);
     if (next != _collapsed) {
       _collapsed = next;
       next ? _collapse.forward() : _collapse.reverse();
     }
-    return false;
   }
 
   void _fitChanged() {
@@ -454,6 +474,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver, Single
         }
         final wide = DesktopScope.wideFor(MediaQuery.sizeOf(context).width);
         final parked = fit.sessionParked && fit.showNav && !wide;
+        final footer = 128 + MediaQuery.viewPaddingOf(context).bottom + (parked ? _pillSpace : 0);
 
         return PopScope(
           canPop: false,
@@ -507,7 +528,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver, Single
                         body: Padding(
                           padding: EdgeInsetsDirectional.only(
                               start: wide ? DesktopScope.sidebarWidth : 0,
-                              bottom: (MediaQuery.viewInsetsOf(context).bottom > 0
+                              bottom: (MediaQuery.viewInsetsOf(context).bottom > 0 || _reachesEdge(fit.route)
                                       ? 0
                                       : MediaQuery.viewPaddingOf(context).bottom) +
                                   (parked ? _pillSpace : 0)),
@@ -515,7 +536,10 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver, Single
                             wide: wide,
                             child: NotificationListener<ScrollNotification>(
                               onNotification: _onScroll,
-                              child: RepaintBoundary(child: _animatedScreen()),
+                              child: NotificationListener<ScrollMetricsNotification>(
+                                onNotification: _onMetrics,
+                                child: RepaintBoundary(child: _animatedScreen()),
+                              ),
                             ),
                           ),
                         ),
@@ -531,6 +555,8 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver, Single
                     width: DesktopScope.sidebarWidth - 32,
                     child: Material(type: MaterialType.transparency, child: _Sidebar()),
                   ),
+                if (fit.showNav && !wide)
+                  Positioned(left: 0, right: 0, bottom: 0, height: footer, child: const EdgeShade(top: false)),
                 PositionedDirectional(
                   start: wide ? DesktopScope.sidebarWidth : 0,
                   end: 0,
@@ -544,8 +570,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver, Single
                     left: 0,
                     right: 0,
                     bottom: 0,
-                    child: EdgeBlur(
-                        top: false, height: 128 + MediaQuery.viewPaddingOf(context).bottom + (parked ? _pillSpace : 0)),
+                    child: EdgeBlur(top: false, height: footer, shade: 0, shared: true),
                   ),
                 if (!wide) Positioned.fill(child: IgnorePointer(child: SnowLayer(active: _snowing(context), still: _still(context), bar: _snowBar(context), front: false))),
                 if (fit.showNav && !wide && MediaQuery.viewInsetsOf(context).bottom < 60) ...[
@@ -715,6 +740,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver, Single
         'nutrition' => t.nutrition,
         'recovery' => t.recoveryTitle,
         'routes' => t.routesBeta,
+        'routine-edit' => fit.activeRoutine?.name,
         _ when fit.route.startsWith('preferences/') => SettingsScreen.sectionTitleOf(fit.route.substring(12)),
         _ => null,
       };
@@ -818,25 +844,7 @@ class _CollapsedBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final top = MediaQuery.viewPaddingOf(context).top;
-    final height = top + 88;
-    final bg = context.gc.bg;
-    final blur = Stack(children: [
-      EdgeBlur(height: height, sigma: 14),
-      SizedBox(
-        height: height,
-        width: double.infinity,
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
-              colors: [bg.withValues(alpha: 0.9), bg.withValues(alpha: 0.82), bg.withValues(alpha: 0)],
-              stops: [0, (top + 50) / height, 1],
-            ),
-          ),
-        ),
-      ),
-    ]);
+    final blur = HeadVeil(inset: top, shared: true);
     return AnimatedBuilder(
       animation: progress,
       builder: (context, _) {

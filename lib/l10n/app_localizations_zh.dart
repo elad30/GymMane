@@ -252,6 +252,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get gymPassShowHint => '对准扫码器即可，亮度会自动调高。';
 
   @override
+  String get gymPassMoveHint => 'Drag it up or down if you need to.';
+
+  @override
   String get gymPassDeleted => '通行证已删除';
 
   @override
@@ -1773,7 +1776,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get exercisesInsideWhy => '全部配有动作动画和分步图文指导。';
 
   @override
-  String get calculatorsInside => '10 款实用计算器';
+  String get calculatorsInside => '12 款实用计算器';
 
   @override
   String get calculatorsInsideWhy => '涵盖 1RM、杠铃片、BMI、热量、体脂率、FFMI、热身、RPE 负重以及 DOTS 和 Wilks 力量评分。';
@@ -6175,7 +6178,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get healthLinkWorkoutsHint =>
-      'Runs, rides, swims and sports from the last 30 days. Never doubles one you logged here.';
+      'Strength, runs, rides, swims and sports from the last 30 days. Never doubles one you logged here.';
 
   @override
   String get healthLinkWeight => '其他应用的体重';
@@ -10323,6 +10326,225 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get widgetHintMonth => 'The days you trained this month';
+
+  @override
+  String get addTodayMiniWidget => 'Today, small (1×1)';
+
+  @override
+  String get widgetHintTodayMini => 'Only the tick, in a single square.';
+
+  @override
+  String get warmupRest => 'Warm-up rest';
+
+  @override
+  String get warmupRestHint => 'After each warm-up set';
+
+  @override
+  String setKindEdit(int count, String sets, String kind) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'sets $sets: $kind',
+      one: 'set $sets: $kind',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get placesGear => 'My places and their equipment';
+
+  @override
+  String get placesGearHint => 'What your gym has, or what you have at home';
+
+  @override
+  String get hideSwap => 'Don\'t suggest this exercise again';
+
+  @override
+  String get hideSwapHint => 'Get it back in Exercises › Archived';
+
+  @override
+  String get equipBike => 'Stationary bike';
+
+  @override
+  String get wattsTitle => 'Average watts';
+
+  @override
+  String get wattsHint => 'The number your bike shows when you finish';
+
+  @override
+  String get wattsClear => 'Remove';
+
+  @override
+  String wattsValue(int n) {
+    return '$n W';
+  }
+
+  @override
+  String placeFixTitle(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n exercises in your routines can\'t be done here',
+      one: '$n exercise in your routines can\'t be done here',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get placeFixSee => 'See and swap';
+
+  @override
+  String get placeFixSheet => 'Not possible here';
+
+  @override
+  String get placeFixHint => 'Swap only the ones you want. Nothing changes on its own.';
+
+  @override
+  String placeFixNeeds(String gear) {
+    return 'Needs: $gear';
+  }
+
+  @override
+  String get placeFixSwap => 'Swap';
+
+  @override
+  String get placeFixOther => 'Pick another';
+
+  @override
+  String get placeFixNone => 'Nothing similar with this equipment';
+
+  @override
+  String placeFixDone(String routine) {
+    return 'Swapped in $routine';
+  }
+
+  @override
+  String get placeFixClear => 'All set: every routine works here';
+
+  @override
+  String placeFixInstead(String name) {
+    return 'Instead of $name';
+  }
+
+  @override
+  String get planMuscles => 'Muscles in your week';
+
+  @override
+  String get planMusclesHint => 'What you train if you do your whole weekly plan';
+
+  @override
+  String get planMusclesHintRotation => 'What you train in a normal week of your rotation';
+
+  @override
+  String planMusclesMissing(String names) {
+    return 'Short on $names';
+  }
+
+  @override
+  String planMusclesAnd(String first, String last) {
+    return '$first and $last';
+  }
+
+  @override
+  String planMusclesMore(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: 'and $n more muscles',
+      one: 'and $n more muscle',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get planMusclesGood => 'Your week covers every muscle';
+
+  @override
+  String get planMusclesShort => 'Falling short';
+
+  @override
+  String get planMusclesFine => 'Going well';
+
+  @override
+  String get planMusclesNobody => 'No routine in your plan trains it';
+
+  @override
+  String get planMusclesGoals => 'Change my goals';
+
+  @override
+  String get routeWatch => 'Bring the route from your watch';
+
+  @override
+  String get routeWatchHint => 'Android asks you first';
+
+  @override
+  String get routeFromFile => 'Or add it from a file';
+
+  @override
+  String get routeWatchNone => 'The route was not added';
+
+  @override
+  String watchUnnamed(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: 'Your watch sent $n workouts without saying what they were',
+      one: 'Your watch sent a workout without saying what it was',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get watchUnnamedRope => 'It was jump rope';
+
+  @override
+  String get watchUnnamedSkip => 'Something else, leave it out';
+
+  @override
+  String get watchUnnamedHint => 'I will remember it for next time';
+
+  @override
+  String get watchUnnamedRow => 'Unnamed workouts are jump rope';
+
+  @override
+  String get watchUnnamedRowHint => 'When your watch only says \"other workout\"';
+
+  @override
+  String get addStepsWidget => 'Add steps widget';
+
+  @override
+  String get widgetHintSteps => 'Footprints that light up as you walk. Make it bigger to see your week';
+
+  @override
+  String get stepsWidgetOff => 'Tap to turn on';
+
+  @override
+  String get widgetSessionDone => 'Done for today';
+
+  @override
+  String get widgetSessionRest => 'Time to recover';
+
+  @override
+  String get addSessionWidget => 'Today\'s workout';
+
+  @override
+  String get widgetHintSession => 'What\'s on today and a button to start';
+
+  @override
+  String get nutritionCalendarTitle => 'Your calendar';
+
+  @override
+  String get nutritionCalendarHint => 'Tap a day to see what you ate.';
+
+  @override
+  String get goalsInGrams => 'Grams';
+
+  @override
+  String get goalsInPercent => 'Percent';
+
+  @override
+  String get goalsPercentHint =>
+      'Split your calories: raise one and the other two drop to match. The grams follow.';
 }
 
 /// The translations for Chinese, using the Han script (`zh_Hant`).
@@ -12068,7 +12290,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get exercisesInsideWhy => '每個動作都有動畫與逐步說明。';
 
   @override
-  String get calculatorsInside => '10 個計算器';
+  String get calculatorsInside => '12 個計算器';
 
   @override
   String get calculatorsInsideWhy => '1RM、槓片、BMI、卡路里、體脂、FFMI、暖身、RPE 重量與 DOTS、Wilks 力量評分，全都基於公開公式。';
